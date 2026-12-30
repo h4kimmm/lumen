@@ -1,0 +1,19 @@
+name: Modello
+description: Prepara in "modello" i file per la ricerca per contenuto, controllati con la loro impronta
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      id: cache
+      with:
+        path: modello
+        key: modello-${{ hashFiles('build/prepara-modello.py') }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: pwsh
+      run: |
+        python -m pip install --quiet onnx==1.24.0 numpy
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        python build/prepara-modello.py modello
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+    - shell: pwsh
+      run: Get-ChildItem modello | Format-Table Name, Length

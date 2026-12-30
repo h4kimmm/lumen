@@ -4,4 +4,4 @@ obj/
 *.user
 artifacts/
 AppPackages/
-modello/
+/modello/
