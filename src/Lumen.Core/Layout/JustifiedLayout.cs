@@ -59,14 +59,20 @@ public static class JustifiedLayout
 
     private readonly record struct Day(DateOnly Date, int First, int Count, double Ratios);
 
-    /// <param name="photos">Ordinate dalla più recente.</param>
-    public static GalleryLayout Build(IReadOnlyList<PhotoItem> photos, double width, double targetHeight, double gap)
+    /// <param name="grouped">Falso quando l'ordine non è per data: le righe si susseguono senza intestazioni.</param>
+    public static GalleryLayout Build(IReadOnlyList<PhotoItem> photos, double width, double targetHeight, double gap, bool grouped = true)
     {
         if (photos.Count == 0 || width <= 0) return GalleryLayout.Empty;
         var blocks = new List<GalleryBlock>();
         var x = new double[photos.Count];
         var w = new double[photos.Count];
         double y = 0;
+
+        if (!grouped)
+        {
+            for (var i = 0; i < photos.Count;) i = Row(i, photos.Count, default);
+            return new GalleryLayout(blocks, x, w, y);
+        }
 
         var days = Days(photos);
         for (var d = 0; d < days.Count;)

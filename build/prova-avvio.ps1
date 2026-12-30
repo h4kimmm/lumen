@@ -169,6 +169,16 @@ function Interagisci($p) {
     Tasti '{ENTER}'
   }
   subst X: /d
+  Passo 'elenco' {
+    (Trova $finestra 'Vista a elenco').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle(); Start-Sleep 2
+    (Trova $finestra 'Griglia delle foto').SetFocus(); Tasti '{HOME}'; Tasti '{DOWN}'; Tasti '+{DOWN}'; $null = Trova $finestra '2 scelte'
+  }
+  Passo 'ordina' { Premi 'Ordina: Più recenti prima'; Scatta 'menu-ordina'; Tasti '{DOWN 2}'; Tasti '{ENTER}'; Start-Sleep 1; $null = Trova $finestra 'Ordina: Nome' }
+  Passo 'filtra' { Premi 'Filtra'; Scatta 'menu-filtra'; Tasti '{ENTER}'; Start-Sleep 1; $null = Trova $finestra 'Filtra, filtri attivi'; $null = Trova $finestra '1 foto con i filtri attivi' }
+  Passo 'griglia-nome' {
+    (Trova $finestra 'Vista a griglia').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
+    Premi 'Preferiti, 1 foto'; Premi 'Foto, 63 foto'; $null = Trova $finestra 'Filtra'
+  }
 }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $foto = Join-Path $env:RUNNER_TEMP 'foto'; New-Item -ItemType Directory -Force "$foto\mare" | Out-Null

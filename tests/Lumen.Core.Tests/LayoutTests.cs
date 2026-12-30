@@ -158,4 +158,25 @@ public class LayoutTests
         Assert.Equal(0, TimelineScale.IndexAt(months, months[1].Top - 5));
         Assert.Empty(TimelineScale.Build(GalleryLayout.Empty));
     }
+
+    [Fact]
+    public void List_gives_each_photo_a_row_under_its_month()
+    {
+        PhotoItem[] photos = [Sample.Item(1, new(2026, 8, 22)), Sample.Item(2, new(2026, 8, 1)), Sample.Item(3, new(2026, 7, 9))];
+        var layout = ListLayout.Build(photos, 600, grouped: true);
+        Assert.Equal([BlockKind.Month, BlockKind.Row, BlockKind.Row, BlockKind.Month, BlockKind.Row], layout.Blocks.Select(b => b.Kind));
+        Assert.Equal([2, 1], TimelineScale.Build(layout).Select(m => m.Count));
+        Assert.Equal(layout.Blocks[^1].Top + ListLayout.RowHeight, layout.TotalHeight);
+        Assert.All(ListLayout.Build(photos, 600, grouped: false).Blocks, b => Assert.Equal(BlockKind.Row, b.Kind));
+    }
+
+    [Fact]
+    public void Without_groups_the_grid_has_only_photo_rows()
+    {
+        var photos = Enumerable.Range(1, 30).Select(i => Sample.Item(i, Sample.Day.AddDays(-i * 20))).ToList();
+        var layout = JustifiedLayout.Build(photos, 1104, 230, 4, grouped: false);
+        Assert.All(layout.Blocks, b => Assert.Equal(BlockKind.Row, b.Kind));
+        Assert.Equal(30, layout.Blocks.Sum(b => b.Count));
+        Assert.Empty(TimelineScale.Build(layout));
+    }
 }

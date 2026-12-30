@@ -25,10 +25,10 @@ public sealed record AlbumRules(bool All, IReadOnlyList<AlbumRule> Rules)
     public override int GetHashCode() => HashCode.Combine(All, Rules.Count);
 
     /// <summary>La condizione SQL su un file "f" e la sua foto "p". Una regola che non ha più senso non trova nulla.</summary>
-    internal (string Sql, List<(string, object?)> Args) Condition()
+    internal (string Sql, List<(string, object?)> Args) Condition(string prefix = "$r")
     {
         var args = new List<(string, object?)>();
-        var parts = Rules.Select((rule, i) => $"({One(rule, $"$r{i}", args)})").ToList();
+        var parts = Rules.Select((rule, i) => $"({One(rule, $"{prefix}{i}", args)})").ToList();
         return (parts.Count == 0 ? "0" : string.Join(All ? " AND " : " OR ", parts), args);
     }
 

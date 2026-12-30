@@ -82,7 +82,7 @@ public sealed partial class InspectorView : UserControl
         }
         _sections.Children.Add(info);
         info.Add(Texts.Get("InfoName"), Path.GetFileName(photo.RelativePath));
-        info.Add(Texts.Get("InfoFormat"), Format(photo.RelativePath));
+        info.Add(Texts.Get("InfoFormat"), Texts.PhotoFormat(photo.RelativePath));
         if (photo.Width > 0) info.Add(Texts.Get("InfoResolution"), $"{photo.Width} × {photo.Height}");
         if (!photo.IsOutside) info.Add(Texts.Get("InfoTaken"), Texts.Moment(photo.TakenAt));
         var shot = new InfoSection(Texts.Get("Shot")) { Visibility = Visibility.Collapsed };
@@ -141,14 +141,6 @@ public sealed partial class InspectorView : UserControl
     }
 
     private static Style Styled(string key) => (Style)Application.Current.Resources[key];
-
-    private static string Format(string path) => Path.GetExtension(path).TrimStart('.').ToUpperInvariant() switch
-    {
-        "JPG" or "JPEG" => "JPEG",
-        "WEBP" => "WebP",
-        "HEIF" or "HEIC" => "HEIC",
-        var other => other,
-    };
 
     /// <summary>Un titolo e le sue righe "etichetta, valore".</summary>
     private sealed partial class InfoSection : StackPanel

@@ -39,6 +39,7 @@ public sealed partial class GalleryView : UserControl
     private Func<PhotoItem, string> _pathOf = p => p.RelativePath;
     private ThumbnailStore? _thumbnails;
     private int _size = 2;
+    private bool _asList, _grouped = true;
     private readonly Selection _selection = new();
     private IReadOnlyList<PhotoItem>? _chosen;
 
@@ -93,7 +94,7 @@ public sealed partial class GalleryView : UserControl
         _scroll.PreviewKeyDown += OnKeyDown;
     }
 
-    public void SetPhotos(IReadOnlyList<PhotoItem> photos, ThumbnailStore thumbnails, Func<PhotoItem, string> pathOf)
+    public void SetPhotos(IReadOnlyList<PhotoItem> photos, ThumbnailStore thumbnails, Func<PhotoItem, string> pathOf, bool grouped)
     {
         // La prima foto visibile resta ferma mentre la libreria si riempie.
         var anchor = Anchor();
@@ -102,6 +103,7 @@ public sealed partial class GalleryView : UserControl
         _chosen = null;
         _thumbnails = thumbnails;
         _pathOf = pathOf;
+        _grouped = grouped;
         Rebuild(anchor);
     }
 
@@ -120,6 +122,15 @@ public sealed partial class GalleryView : UserControl
         var anchor = Anchor();
         _size = size;
         // Le miniature vanno rilette alla nuova misura, altrimenti ingrandite sarebbero sfocate.
+        foreach (var index in _cells.Keys.ToList()) Recycle(index);
+        Rebuild(anchor);
+    }
+
+    public void SetList(bool asList)
+    {
+        if (asList == _asList) return;
+        var anchor = Anchor();
+        _asList = asList;
         foreach (var index in _cells.Keys.ToList()) Recycle(index);
         Rebuild(anchor);
     }
@@ -144,7 +155,7 @@ public sealed partial class GalleryView : UserControl
     {
         var width = Math.Floor(_scroll.ActualWidth);
         if (width <= 0) return;
-        _layout = JustifiedLayout.Build(_photos, width, RowHeights[_size], Gap);
+        _layout = _asList ? ListLayout.Build(_photos, width, _grouped) : JustifiedLayout.Build(_photos, width, RowHeights[_size], Gap, _grouped);
         _canvas.Width = width;
         _canvas.Height = _layout.TotalHeight;
 
@@ -242,6 +253,7 @@ public sealed partial class GalleryView : UserControl
             cell.Visibility = Visibility.Visible;
             _cells[index] = cell;
         }
+        cell.AsRow = _asList;
         cell.Width = _layout.CellWidth[index];
         cell.Height = row.Height;
         Canvas.SetLeft(cell, _layout.CellX[index]);
@@ -310,7 +322,8 @@ public sealed partial class GalleryView : UserControl
     {
         if (RowOf(index) is not { } row) return;
         // Sopra resta il mese fisso, e la riga deve mostrare anche la sua data.
-        const double air = 16, above = JustifiedLayout.MonthHeight + JustifiedLayout.DayHeight;
+        const double air = 16;
+        var above = !_grouped ? 0 : JustifiedLayout.MonthHeight + (_asList ? 0 : JustifiedLayout.DayHeight);
         if (row.Top - above < _scroll.VerticalOffset) ScrollTo(row.Top - above);
         else if (row.Top + row.Height + air > _scroll.VerticalOffset + _scroll.ViewportHeight)
             ScrollTo(row.Top + row.Height + air - _scroll.ViewportHeight);

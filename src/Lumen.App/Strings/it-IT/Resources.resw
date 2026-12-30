@@ -216,4 +216,21 @@
   <data name="ImportDone"><value>{0} importate</value></data>
   <data name="ImportFailed"><value>Non riuscite: {0}. Gli originali sono ancora al loro posto.</value></data>
   <data name="ImportKept"><value>Rimaste anche all'origine: {0}. Erano già nella cartella di destinazione, oppure il dispositivo non ha permesso di toglierle in sicurezza.</value></data>
+  <data name="Filter"><value>Filtra</value></data>
+  <data name="FilterOn"><value>Filtra, filtri attivi</value></data>
+  <data name="SortBy"><value>Ordina: {0}</value></data>
+  <data name="SortNewest"><value>Più recenti prima</value></data>
+  <data name="SortOldest"><value>Più vecchie prima</value></data>
+  <data name="SortName"><value>Nome</value></data>
+  <data name="SortAdded"><value>Aggiunte di recente</value></data>
+  <data name="OnlyFavorites"><value>Solo preferite</value></data>
+  <data name="AnyValue"><value>Tutti</value></data>
+  <data name="ClearFilters"><value>Togli i filtri</value></data>
+  <data name="Filtered"><value>{0} con i filtri attivi</value></data>
+  <data name="NoFilteredTitle"><value>Nessuna foto con questi filtri</value></data>
+  <data name="NoFilteredBody"><value>Cambia i filtri, o toglili dal pulsante Filtra.</value></data>
+  <data name="GridButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name"><value>Vista a griglia</value></data>
+  <data name="GridButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip"><value>Vista a griglia</value></data>
+  <data name="ListButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name"><value>Vista a elenco</value></data>
+  <data name="ListButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip"><value>Vista a elenco</value></data>
 </root>

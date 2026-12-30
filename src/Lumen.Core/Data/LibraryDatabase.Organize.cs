@@ -11,7 +11,7 @@ public sealed partial class LibraryDatabase
     // Un file si vede se è sul disco e la sua cartella è ancora nella libreria.
     private const string Live = "f.missing=0 AND f.folder_id IN (SELECT id FROM folders WHERE removed=0)";
 
-    /// <summary>Le foto che soddisfano il filtro, dalla più recente.</summary>
+    /// <summary>Le foto che soddisfano il filtro, nell'ordine chiesto.</summary>
     public IReadOnlyList<PhotoItem> Photos(PhotoFilter filter)
     {
         var where = new StringBuilder(Live);
@@ -31,6 +31,11 @@ public sealed partial class LibraryDatabase
             And($"({condition})", [.. values]);
         }
         else if (filter.AlbumId is { } album) And("p.id IN (SELECT photo_id FROM album_photos WHERE album_id=$album)", ("$album", album));
+        if (filter.Also is { Rules.Count: > 0 } also)
+        {
+            var (condition, values) = also.Condition("$also");
+            And($"({condition})", [.. values]);
+        }
         if (filter.TagId is { } tag) And("p.id IN (SELECT photo_id FROM photo_tags WHERE tag_id=$tag)", ("$tag", tag));
         if (filter.CategoryId is { } category)
             And("p.id IN (SELECT photo_id FROM photo_tags JOIN tags t ON t.id=tag_id WHERE t.category_id=$category)", ("$category", category));
@@ -40,10 +45,17 @@ public sealed partial class LibraryDatabase
             if (search.Date is { } date) DateCondition(date, And);
         }
 
+        var order = filter.Sort switch
+        {
+            PhotoSort.Oldest => "f.taken_at, p.id",
+            PhotoSort.Added => "p.added_at DESC, f.taken_at DESC, p.id DESC",
+            _ => "f.taken_at DESC, p.id DESC",
+        };
         lock (_gate)
+        {
             // Con min() SQLite prende le altre colonne dalla stessa riga: la copia mostrata è la prima già scaricata.
             // Le copie si contano tutte, anche quelle fuori dalla cartella che si sta guardando.
-            return Query($"""
+            var photos = Query($"""
                 SELECT p.id, f.folder_id, f.path, p.fingerprint, f.taken_at,
                     iif(p.rotation % 180 = 0, f.width, f.height), iif(p.rotation % 180 = 0, f.height, f.width), p.favorite, f.cloud_only,
                     (SELECT count(*) FROM files f WHERE f.photo_id=p.id AND {Live}), p.rotation,
@@ -51,11 +63,17 @@ public sealed partial class LibraryDatabase
                 FROM files f JOIN photos p ON p.id=f.photo_id
                 WHERE {where}
                 GROUP BY p.id
-                ORDER BY f.taken_at DESC, p.id DESC
+                ORDER BY {order}
                 """,
                 r => new PhotoItem(r.GetInt64(0), r.GetInt64(1), r.GetString(2), r.IsDBNull(3) ? null : r.GetString(3),
                     new DateTime(r.GetInt64(4)), r.GetInt32(5), r.GetInt32(6), r.GetBoolean(7), r.GetBoolean(8), r.GetInt32(9), r.GetInt32(10)), [.. args]);
+            // Come in Esplora file: IMG_9 viene prima di IMG_10.
+            if (filter.Sort == PhotoSort.Name) return [.. photos.OrderBy(p => Path.GetFileName(p.RelativePath), NameOrder)];
+            return photos;
+        }
     }
+
+    private static readonly StringComparer NameOrder = StringComparer.Create(CultureInfo.GetCultureInfo("it-IT"), CompareOptions.NumericOrdering | CompareOptions.IgnoreCase);
 
     private static string Mentions(string word) => $"""
         (holds(f.path, {word}) OR holds(f.camera_make, {word}) OR holds(f.camera_model, {word})

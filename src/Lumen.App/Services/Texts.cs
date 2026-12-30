@@ -27,6 +27,13 @@ public static class Texts
     public static string FileSize(long bytes) => bytes >= 1 << 20
         ? (bytes / 1048576.0).ToString("N1", Italian) + " MB"
         : Math.Max(1, bytes / 1024).ToString("N0", Italian) + " KB";
+    public static string PhotoFormat(string path) => Path.GetExtension(path).TrimStart('.').ToUpperInvariant() switch
+    {
+        "JPG" or "JPEG" => "JPEG",
+        "WEBP" => "WebP",
+        "HEIF" or "HEIC" => "HEIC",
+        var other => other,
+    };
     public static string Number(int value) => value.ToString("N0", Italian);
     public static string Photos(int count) => count == 1 ? Get("PhotoCountOne") : Format("PhotoCountMany", Number(count));
 

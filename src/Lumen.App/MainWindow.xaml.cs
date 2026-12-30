@@ -53,6 +53,8 @@ public sealed partial class MainWindow : Window
         Sidebar.SetActive(_destination);
 
         PrepareAddMenu();
+        ShowView();
+        ShowFilterAndSort();
         Gallery.SetSize(_settings.PhotoSize);
         SizeSlider.Value = Math.Clamp(_settings.PhotoSize, 0, 3);
         SizeSlider.ValueChanged += (_, e) =>
@@ -140,8 +142,9 @@ public sealed partial class MainWindow : Window
                 }
                 if (destination.IsList && search.Length == 0) { await ShowListAsync(data); continue; }
                 var filter = search.Length > 0 ? new PhotoFilter(Search: SearchQuery.Parse(search, DateOnly.FromDateTime(DateTime.Now))) : destination.Filter;
-                var photos = await _library.LoadAsync(filter);
-                if (destination != _destination || search != _search) { _refreshAgain = true; continue; }
+                var (also, sort) = (_also, _settings.Sort);
+                var photos = await _library.LoadAsync(filter with { Also = new(true, also), Sort = sort });
+                if (destination != _destination || search != _search || also != _also || sort != _settings.Sort) { _refreshAgain = true; continue; }
                 Show(photos, data);
             } while (_refreshAgain);
         }
@@ -187,7 +190,7 @@ public sealed partial class MainWindow : Window
         foreach (var (page, element) in new (Place, UIElement)[] { (Place.Tags, Tags), (Place.Albums, Albums), (Place.Bin, Bin), (Place.Bin, BinActions), (Place.Settings, SettingsPage) })
             element.Visibility = page == place ? Visibility.Visible : Visibility.Collapsed;
         PageNote.Visibility = place == Place.Bin ? Visibility.Visible : Visibility.Collapsed;
-        PageHeader.Margin = new Thickness(0, 0, place == Place.Bin ? 300 : 210, 0);
+        PageHeader.Margin = new Thickness(0, 0, place == Place.Bin ? 300 : 400, 0);
     }
 
     /// <summary>La riga o la finestra da cui si arriva non c'è più: la tastiera passa alle foto.</summary>
@@ -197,7 +200,8 @@ public sealed partial class MainWindow : Window
     {
         ShowPage(null);
         GalleryActions.Visibility = Visibility.Visible;
-        Gallery.SetPhotos(photos, _library!.Thumbnails, PathOf);
+        Gallery.SetPhotos(photos, _library!.Thumbnails, PathOf, ByDate);
+        Timeline.Visibility = ByDate ? Visibility.Visible : Visibility.Collapsed;
         if (Viewer.IsOpen) Viewer.Update(photos);
         ShowInspector();
         PageTitle.Text = PageName(data);
@@ -211,6 +215,7 @@ public sealed partial class MainWindow : Window
             if (_focusGallery) Gallery.Focus(FocusState.Programmatic);
         }
         else if (data.Roots.Count == 0) ShowEmpty(Texts.Get("EmptyTitle"), Texts.Get("EmptyBody"), canAdd: true);
+        else if (_also.Count > 0) ShowEmpty(Texts.Get("NoFilteredTitle"), Texts.Get("NoFilteredBody"), canAdd: false);
         else if (_search.Length > 0) ShowEmpty(Texts.Get("NoResultsTitle"), Texts.Get("NoResultsBody"), canAdd: false);
         else if (_destination.Place == Place.Favorites) ShowEmpty(Texts.Get("NoFavoritesTitle"), Texts.Get("NoFavoritesBody"), canAdd: false);
         else if (_destination.Place == Place.Album) ShowEmpty(Texts.Get("EmptyAlbumTitle"),
@@ -247,6 +252,8 @@ public sealed partial class MainWindow : Window
         var searching = _search.Length > 0;
         if (destination == _destination && !searching) return;
         _destination = destination;
+        // Un filtro dimenticato farebbe credere che manchino delle foto.
+        SetFilter(Array.Empty<AlbumRule>());
         _search = SearchBox.Text = "";
         Sidebar.SetActive(destination);
         // Scelte fatte altrove potrebbero restare fuori vista e finire eliminate per sbaglio.
@@ -276,7 +283,7 @@ public sealed partial class MainWindow : Window
     private void ShowCount()
     {
         var (all, chosen) = (Gallery.Photos.Count, Gallery.Chosen.Count);
-        Count.Text = all == 0 ? "" : Texts.Photos(all);
+        Count.Text = all == 0 ? "" : _also.Count > 0 ? Texts.Format("Filtered", Texts.Photos(all)) : Texts.Photos(all);
         ChosenCount.Text = chosen == 0 ? "" : Texts.Chosen(chosen);
     }
 

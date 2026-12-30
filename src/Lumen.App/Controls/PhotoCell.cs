@@ -28,6 +28,10 @@ public sealed partial class PhotoCell : UserControl
         Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x8C, 0x1D, 0x1F, 0x22)), CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(8),
         HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Collapsed, IsHitTestVisible = false,
     };
+    private readonly Grid _picture = new();
+    private readonly Border _rowBack = new() { Style = Styled("RowBack"), Visibility = Visibility.Collapsed };
+    private readonly TextBlock _name = Text("BodyText"), _date = Text("QuietText"), _size = Text("QuietText"), _format = Text("QuietText");
+    private Grid? _row;
     private CancellationTokenSource? _loading;
     private string? _shown;
     private bool _hovered;
@@ -51,17 +55,60 @@ public sealed partial class PhotoCell : UserControl
         _selection.Children.Add(new Border { Style = Styled("SelectionInner"), Margin = new Thickness(3) });
         _selection.Children.Add(new Border { Style = Styled("SelectionCheck"), Child = new FontIcon { Glyph = "\uE73E", FontSize = 12, Foreground = new SolidColorBrush(Microsoft.UI.Colors.White) } });
         _copies.Child = _copiesText;
-        var root = new Grid();
-        root.Children.Add(new Border { Style = Styled("PhotoPlaceholder") });
-        root.Children.Add(_state);
-        root.Children.Add(_image);
+        _picture.Children.Add(new Border { Style = Styled("PhotoPlaceholder") });
+        _picture.Children.Add(_state);
+        _picture.Children.Add(_image);
+        var root = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
+        root.Children.Add(_rowBack);
+        root.Children.Add(_picture);
         root.Children.Add(_copies);
         root.Children.Add(_heart);
         root.Children.Add(_selection);
         // L'immagine riempie la cella e può sporgere: il ritaglio segue le dimensioni.
-        root.SizeChanged += (_, e) => root.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, e.NewSize.Width, e.NewSize.Height) };
+        _picture.SizeChanged += (_, e) => _picture.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, e.NewSize.Width, e.NewSize.Height) };
         Content = root;
     }
+
+    /// <summary>Nella vista a elenco la foto è piccola a sinistra, con i suoi dati accanto.</summary>
+    public bool AsRow
+    {
+        get => _row is { Visibility: Visibility.Visible };
+        set
+        {
+            if (value == AsRow) return;
+            if (value && _row is null) ((Grid)Content).Children.Insert(2, _row = Columns());
+            _row!.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            (_picture.Width, _picture.Height) = value ? (64, 44) : (double.NaN, double.NaN);
+            _picture.HorizontalAlignment = value ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+            _picture.Margin = new Thickness(value ? 8 : 0, 0, 0, 0);
+            _heart.HorizontalAlignment = value ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+            _heart.VerticalAlignment = value ? VerticalAlignment.Center : VerticalAlignment.Bottom;
+            _copies.VerticalAlignment = value ? VerticalAlignment.Center : VerticalAlignment.Bottom;
+            _copies.Margin = value ? new Thickness(8, 8, 52, 8) : new Thickness(8);
+        }
+    }
+
+    private Grid Columns()
+    {
+        var row = new Grid { Margin = new Thickness(88, 0, 130, 0), ColumnSpacing = 16, IsHitTestVisible = false };
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        foreach (var width in new[] { 150, 110, 56 }) row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width) });
+        foreach (var (text, column) in new[] { (_name, 0), (_date, 1), (_size, 2), (_format, 3) })
+        {
+            Grid.SetColumn(text, column);
+            row.Children.Add(text);
+        }
+        // Quando il pannello stringe l'elenco restano nome e data.
+        SizeChanged += (_, e) =>
+        {
+            var wide = e.NewSize.Width >= 640;
+            _size.Visibility = _format.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
+            for (var i = 2; i < 4; i++) row.ColumnDefinitions[i].Width = new GridLength(wide ? (i == 2 ? 110 : 56) : 0);
+        };
+        return row;
+    }
+
+    private static TextBlock Text(string style) => new() { Style = Styled(style), VerticalAlignment = VerticalAlignment.Center };
 
     private static Style Styled(string key) => (Style)Application.Current.Resources[key];
 
@@ -79,6 +126,13 @@ public sealed partial class PhotoCell : UserControl
         _copies.Visibility = photo.Copies > 1 ? Visibility.Visible : Visibility.Collapsed;
         if (photo.Copies > 1) _copiesText.Text = Texts.Format("Copies", Texts.Number(photo.Copies));
         AutomationProperties.SetName(this, Describe(photo));
+        if (AsRow)
+        {
+            _name.Text = Path.GetFileName(photo.RelativePath);
+            _date.Text = Texts.Moment(photo.TakenAt);
+            _size.Text = photo.Width > 0 ? $"{photo.Width} × {photo.Height}" : "";
+            _format.Text = Texts.PhotoFormat(photo.RelativePath);
+        }
         if (sameImage) return;
 
         Release();
@@ -118,7 +172,11 @@ public sealed partial class PhotoCell : UserControl
         ToolTipService.SetToolTip(_heart, name);
     }
 
-    public void SetSelected(bool selected) => _selection.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
+    public void SetSelected(bool selected)
+    {
+        _selection.Visibility = selected && !AsRow ? Visibility.Visible : Visibility.Collapsed;
+        _rowBack.Visibility = selected && AsRow ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     /// <summary>Libera l'immagine quando la cella esce dallo schermo.</summary>
     public void Release()

@@ -40,10 +40,14 @@ public sealed record Tag(long Id, string Name, int Color, long? CategoryId, int 
 
 /// <summary>Quali foto mostrare. Le condizioni si sommano.</summary>
 /// <param name="SubPath">Sottocartella di <paramref name="FolderId"/>; comprende quelle al suo interno.</param>
+/// <param name="Also">Le condizioni del pulsante Filtra, in più rispetto a ciò che si sta guardando.</param>
 /// <param name="AddedSince">Aggiunte alla libreria da questo momento, in ora universale.</param>
 public sealed record PhotoFilter(
     bool Favorites = false, DateTime? AddedSince = null, long? FolderId = null, string? SubPath = null,
-    long? AlbumId = null, long? TagId = null, long? CategoryId = null, SearchQuery? Search = null, AlbumRules? Rules = null);
+    long? AlbumId = null, long? TagId = null, long? CategoryId = null, SearchQuery? Search = null, AlbumRules? Rules = null,
+    AlbumRules? Also = null, PhotoSort Sort = PhotoSort.Newest);
+
+public enum PhotoSort { Newest, Oldest, Name, Added }
 
 /// <summary>Lo stato di un file all'ultima scansione, per capire cosa è cambiato.</summary>
 public sealed record KnownFile(

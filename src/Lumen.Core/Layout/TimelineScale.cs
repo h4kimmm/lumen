@@ -11,7 +11,7 @@ public static class TimelineScale
         var months = new List<(int Year, int Month, int Count, double Top)>();
         foreach (var block in layout.Blocks)
         {
-            if (block.Kind == BlockKind.Month) months.Add((block.Date.Year, block.Date.Month, 0, block.Top));
+            if (block.Kind == BlockKind.Month) months.Add((block.Date.Year, block.Date.Month, block.Count, block.Top));
             else if (block.Kind == BlockKind.Day) months[^1] = months[^1] with { Count = months[^1].Count + block.Count };
         }
         var max = months.Count == 0 ? 1 : months.Max(m => m.Count);

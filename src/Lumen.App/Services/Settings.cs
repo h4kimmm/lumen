@@ -13,6 +13,9 @@ public sealed class Settings
     /// <summary>Grandezza delle foto nella griglia, da 0 a 3.</summary>
     public int PhotoSize { get; set; } = 2;
 
+    public bool List { get; set; }
+    public Lumen.Core.Data.PhotoSort Sort { get; set; }
+
     public static Settings Load()
     {
         try { return File.Exists(Location) ? JsonSerializer.Deserialize<Settings>(File.ReadAllText(Location)) ?? new() : new(); }

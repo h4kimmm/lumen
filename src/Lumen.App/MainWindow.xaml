@@ -48,11 +48,27 @@
                     <TextBlock x:Name="Status" Style="{StaticResource QuietText}" VerticalAlignment="Center" />
                 </StackPanel>
             </StackPanel>
-            <StackPanel x:Name="GalleryActions" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <StackPanel x:Name="GalleryActions" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Border Background="{ThemeResource PlaceholderBrush}" CornerRadius="9" Padding="2" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <ToggleButton x:Name="GridButton" x:Uid="GridButton" Style="{StaticResource ViewButton}" Checked="OnViewChecked" Unchecked="OnViewUnchecked">
+                            <FontIcon Glyph="&#xF0E2;" FontSize="15" />
+                        </ToggleButton>
+                        <ToggleButton x:Name="ListButton" x:Uid="ListButton" Style="{StaticResource ViewButton}" Checked="OnViewChecked" Unchecked="OnViewUnchecked">
+                            <FontIcon Glyph="&#xE8FD;" FontSize="15" />
+                        </ToggleButton>
+                    </StackPanel>
+                </Border>
+                <Button x:Name="FilterButton" Style="{StaticResource SidebarButton}" Width="40" Height="40" Click="OnFilter">
+                    <FontIcon x:Name="FilterIcon" Glyph="&#xE71C;" FontSize="16" />
+                </Button>
+                <Button x:Name="SortButton" Style="{StaticResource SidebarButton}" Width="40" Height="40" Click="OnSort">
+                    <FontIcon Glyph="&#xE8CB;" FontSize="16" />
+                </Button>
                 <Button x:Name="InspectorButton" Style="{StaticResource SidebarButton}" Width="40" Height="40" Click="OnToggleInspector" IsEnabled="False">
                     <FontIcon Glyph="&#xE90D;" FontSize="16" />
                 </Button>
-                <Button x:Name="AddButton" Height="38" Padding="14,0,16,0" CornerRadius="9">
+                <Button x:Name="AddButton" Margin="6,0,0,0" Height="38" Padding="14,0,16,0" CornerRadius="9">
                     <StackPanel Orientation="Horizontal" Spacing="9">
                         <FontIcon Glyph="&#xE896;" FontSize="15" Foreground="{ThemeResource LumenBlueBrush}" />
                         <TextBlock x:Uid="AddPhotos" FontWeight="SemiBold" />
@@ -81,7 +97,7 @@
             <Border Grid.Row="1" Grid.ColumnSpan="3" Height="40" Style="{StaticResource FootLine}">
                 <Grid Margin="28,0,24,0">
                     <TextBlock x:Name="ChosenCount" Style="{StaticResource QuietText}" VerticalAlignment="Center" />
-                    <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+                    <StackPanel x:Name="SizeChoice" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
                         <TextBlock x:Uid="SizeLabel" Style="{StaticResource QuietText}" VerticalAlignment="Center" />
                         <Slider x:Name="SizeSlider" x:Uid="SizeSlider" Width="130" Minimum="0" Maximum="3" StepFrequency="1" IsThumbToolTipEnabled="False" VerticalAlignment="Center" />
                     </StackPanel>

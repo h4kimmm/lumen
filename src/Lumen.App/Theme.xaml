@@ -15,6 +15,16 @@
             <SolidColorBrush x:Key="LumenBlueBrush" Color="#477DD4" />
             <SolidColorBrush x:Key="LogoLightBrush" Color="#CFE0F8" />
             <SolidColorBrush x:Key="ScrimBrush" Color="#B8202225" />
+            <!-- Il pulsante della vista in uso è in rilievo, non blu. -->
+            <StaticResource x:Key="ToggleButtonBackgroundChecked" ResourceKey="CanvasBrush" />
+            <StaticResource x:Key="ToggleButtonBackgroundCheckedPointerOver" ResourceKey="CanvasBrush" />
+            <StaticResource x:Key="ToggleButtonBackgroundCheckedPressed" ResourceKey="CanvasBrush" />
+            <StaticResource x:Key="ToggleButtonBorderBrushChecked" ResourceKey="SilverBrush" />
+            <StaticResource x:Key="ToggleButtonBorderBrushCheckedPointerOver" ResourceKey="SilverBrush" />
+            <StaticResource x:Key="ToggleButtonBorderBrushCheckedPressed" ResourceKey="SilverBrush" />
+            <StaticResource x:Key="ToggleButtonForegroundChecked" ResourceKey="GraphiteBrush" />
+            <StaticResource x:Key="ToggleButtonForegroundCheckedPointerOver" ResourceKey="GraphiteBrush" />
+            <StaticResource x:Key="ToggleButtonForegroundCheckedPressed" ResourceKey="GraphiteBrush" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="PearlBrush" Color="#202225" />
@@ -28,6 +38,15 @@
             <SolidColorBrush x:Key="LumenBlueBrush" Color="#6395E8" />
             <SolidColorBrush x:Key="LogoLightBrush" Color="#F5F5F5" />
             <SolidColorBrush x:Key="ScrimBrush" Color="#B8202225" />
+            <StaticResource x:Key="ToggleButtonBackgroundChecked" ResourceKey="SilverBrush" />
+            <StaticResource x:Key="ToggleButtonBackgroundCheckedPointerOver" ResourceKey="CanvasBrush" />
+            <StaticResource x:Key="ToggleButtonBackgroundCheckedPressed" ResourceKey="CanvasBrush" />
+            <StaticResource x:Key="ToggleButtonBorderBrushChecked" ResourceKey="SilverBrush" />
+            <StaticResource x:Key="ToggleButtonBorderBrushCheckedPointerOver" ResourceKey="SilverBrush" />
+            <StaticResource x:Key="ToggleButtonBorderBrushCheckedPressed" ResourceKey="SilverBrush" />
+            <StaticResource x:Key="ToggleButtonForegroundChecked" ResourceKey="GraphiteBrush" />
+            <StaticResource x:Key="ToggleButtonForegroundCheckedPointerOver" ResourceKey="GraphiteBrush" />
+            <StaticResource x:Key="ToggleButtonForegroundCheckedPressed" ResourceKey="GraphiteBrush" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="PearlBrush" Color="{ThemeResource SystemColorWindowColor}" />
@@ -200,6 +219,20 @@
     </Style>
     <Style x:Key="ViewerSurface" TargetType="Grid">
         <Setter Property="Background" Value="{ThemeResource CanvasBrush}" />
+    </Style>
+    <Style x:Key="RowBack" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource SelectedBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource LumenBlueBrush}" />
+        <Setter Property="BorderThickness" Value="3,0,0,0" />
+        <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style x:Key="ViewButton" TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
+        <Setter Property="Width" Value="40" />
+        <Setter Property="Height" Value="34" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="7" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
     <Style x:Key="Chip" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource PlaceholderBrush}" />

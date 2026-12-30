@@ -83,4 +83,18 @@ public sealed class AlbumRulesTests : IDisposable
         _db.SetRules(album, new(true, [new(RuleKind.Date, "2025")]));
         Assert.Equal((0, null), (_db.Albums()[0].Count, _db.Albums()[0].Cover));
     }
+
+    [Fact]
+    public void Filter_adds_to_the_album_and_photos_come_in_the_chosen_order()
+    {
+        Add("IMG_10.jpg", new(2026, 8, 1)); Add("IMG_9.jpg", new(2026, 8, 3)); Add("altra.png", new(2026, 8, 2)); Add("vecchia.jpg", new(2020, 1, 1));
+        var album = _db.CreateAlbum("Agosto", new AlbumRules(true, [new(RuleKind.Date, "2026-08")]));
+        string[] Names(PhotoSort sort, params AlbumRule[] also) => [.. _db.Photos(new(AlbumId: album, Also: new(true, also), Sort: sort)).Select(p => p.RelativePath)];
+
+        Assert.Equal(["IMG_9.jpg", "altra.png", "IMG_10.jpg"], Names(PhotoSort.Newest));
+        Assert.Equal(["IMG_10.jpg", "altra.png", "IMG_9.jpg"], Names(PhotoSort.Oldest));
+        Assert.Equal(["altra.png", "IMG_9.jpg", "IMG_10.jpg"], Names(PhotoSort.Name));
+        Assert.Equal(["altra.png", "IMG_9.jpg", "IMG_10.jpg"], Names(PhotoSort.Added));
+        Assert.Equal(["IMG_9.jpg", "IMG_10.jpg"], Names(PhotoSort.Newest, new AlbumRule(RuleKind.Format, "jpeg")));
+    }
 }
