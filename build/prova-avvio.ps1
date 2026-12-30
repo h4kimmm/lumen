@@ -69,7 +69,7 @@ function Interagisci($p) {
     (Trova $finestra 'Foto, 60 foto').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 2
     $g = (Trova $finestra 'Griglia delle foto').Current.BoundingRectangle; Punta ($g.X + 80) ($g.Y + 200)
     [Prova.Mouse]::mouse_event(8, 0, 0, 0, [IntPtr]::Zero); [Prova.Mouse]::mouse_event(16, 0, 0, 0, [IntPtr]::Zero); Start-Sleep 1
-    Tasti '{DOWN}'; Tasti '{DOWN}'; Tasti '{RIGHT}'
+    Tasti '{DOWN 3}'; Tasti '{RIGHT}'
   }
   Passo 'album-con-foto' { Tasti '{ENTER}'; Start-Sleep 1; $null = Trova $finestra 'Prova, 1 foto' }
   Passo 'ricerca' {
@@ -97,7 +97,7 @@ function Interagisci($p) {
   }
   function Premi($nome) { (Trova $finestra $nome).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 2 }
   Passo 'selezione' { Tasti '{HOME}'; Tasti '+{RIGHT}'; $null = Trova $finestra '2 scelte' }
-  Passo 'nuovo-tag' { Tasti '+{F10}'; Tasti '{DOWN 3}'; Tasti '{RIGHT}'; Tasti '{ENTER}'; Tasti 'Vacanza' }
+  Passo 'nuovo-tag' { Tasti '+{F10}'; Tasti '{DOWN 4}'; Tasti '{RIGHT}'; Tasti '{ENTER}'; Tasti 'Vacanza' }
   Passo 'pagina-tag' { Tasti '{ENTER}'; Premi 'Tag'; $null = Trova $finestra 'Vacanza, 2 foto' }
   Passo 'foto-del-tag' { Premi 'Vacanza, 2 foto'; $null = Trova $finestra '2 foto' }
   Passo 'tutti-gli-album' { Premi 'Tutti gli album'; $null = Trova $finestra 'Prova, 1 foto' }

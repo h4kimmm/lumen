@@ -155,7 +155,7 @@ internal static class ExifBlock
         return [.. image.AsSpan(0, afterHeader), .. length, .. body, .. crc, .. image.AsSpan(afterHeader)];
     }
 
-    private static uint Crc(byte[] data)
+    internal static uint Crc(byte[] data)
     {
         var crc = uint.MaxValue;
         foreach (var value in data)
