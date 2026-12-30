@@ -57,7 +57,7 @@ public sealed partial class MainWindow
         var dialog = new Controls.ImportDialog(Root.XamlRoot, _library!, async () => (await new FolderPicker(AppWindow.Id).PickSingleFolderAsync())?.Path);
         await dialog.ShowAsync(sources);
         if (dialog.Outcome is not { } outcome) return;
-        foreach (var directory in outcome.Directories) _library!.AddFolder(directory);
+        if (outcome.Imported > 0) foreach (var directory in dialog.Followed) _library!.AddFolder(directory);
         // Se è andato tutto come chiesto, le foto nella griglia bastano come risposta.
         var problems = new List<string>();
         if (outcome.Failed > 0) problems.Add(Texts.Format("ImportFailed", Texts.Photos(outcome.Failed)));

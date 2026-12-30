@@ -208,7 +208,8 @@
   <data name="MoveMode"><value>Sposta</value></data>
   <data name="ImportMode"><value>Copia o sposta</value></data>
   <data name="InFolder"><value>in</value></data>
-  <data name="ByMonth"><value>{0}, divise per anno e mese</value></data>
+  <data name="ByMonth"><value>Immagini, divise per anno e mese</value></data>
+  <data name="Pictures"><value>Immagini</value></data>
   <data name="ImportTarget"><value>Cartella di destinazione: {0}</value></data>
   <data name="CopyNote"><value>Gli originali restano dove sono. LUMEN segue la cartella di destinazione. Video e RAW non vengono importati.</value></data>
   <data name="MoveNote"><value>Ogni originale viene tolto solo dopo aver verificato la copia. Video e RAW restano dove sono.</value></data>

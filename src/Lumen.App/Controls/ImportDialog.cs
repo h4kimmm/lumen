@@ -37,6 +37,9 @@ public sealed class ImportDialog
     public ImportOutcome? Outcome { get; private set; }
     public bool Moved { get; private set; }
 
+    /// <summary>Le cartelle da seguire: per le foto divise per mese basta quella dell'anno.</summary>
+    public IEnumerable<string> Followed => _folder is not null ? new[] { _folder } : Outcome!.Directories.Select(d => Path.GetDirectoryName(d)!).Distinct(StringComparer.OrdinalIgnoreCase);
+
     public ImportDialog(XamlRoot root, LibraryService library, Func<Task<string?>> pickFolder)
     {
         (_library, _pickFolder) = (library, pickFolder);
@@ -188,7 +191,7 @@ public sealed class ImportDialog
     private void ShowTarget()
     {
         var months = _items.Select(DirectoryOf).Distinct().Take(2).ToList();
-        _target.Content = _folder ?? (months.Count == 1 ? months[0] : Texts.Format("ByMonth", _pictures));
+        _target.Content = _folder ?? (months.Count == 1 ? Path.Combine(Texts.Get("Pictures"), Path.GetRelativePath(_pictures, months[0])) : Texts.Get("ByMonth"));
         AutomationProperties.SetName(_target, Texts.Format("ImportTarget", _target.Content));
     }
 
