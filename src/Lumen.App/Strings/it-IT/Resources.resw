@@ -142,4 +142,5 @@
   <data name="Version"><value>Versione {0}</value></data>
   <data name="AboutBody"><value>LUMEN funziona senza connessione e non invia le tue foto da nessuna parte.</value></data>
   <data name="SourceCode"><value>Codice sorgente su GitHub</value></data>
+  <data name="OutsideLibrary"><value>Fuori dalla libreria, solo da guardare</value></data>
 </root>

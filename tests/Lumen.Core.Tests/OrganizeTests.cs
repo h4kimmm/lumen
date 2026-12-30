@@ -204,4 +204,15 @@ public sealed class OrganizeTests : IDisposable
         Assert.Empty(_db.Deleted());
         Assert.True(_db.Photos(new(AlbumId: album, TagId: tag)).Single().IsFavorite);
     }
+
+    [Fact]
+    public void A_file_opened_from_Explorer_is_recognized_only_if_it_is_in_the_library()
+    {
+        var id = Add(Path.Combine("mare", "a.jpg"));
+        Assert.Equal(id, _db.PhotoAt("/foto/mare/A.JPG"));
+        Assert.Null(_db.PhotoAt("/foto/mare/b.jpg"));
+        Assert.Null(_db.PhotoAt("/fotografie/mare/a.jpg"));
+        _db.MarkDeleted(_db.Copies(id).Select(c => c.Id), DateTime.UtcNow);
+        Assert.Null(_db.PhotoAt("/foto/mare/a.jpg"));
+    }
 }

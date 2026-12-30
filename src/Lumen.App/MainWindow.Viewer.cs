@@ -1,3 +1,5 @@
+using Lumen.App.Services;
+using Lumen.Core.Data;
 using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 
@@ -14,8 +16,7 @@ public sealed partial class MainWindow
     {
         Gallery.OpenRequested += index =>
         {
-            Viewer.Open(Gallery.Photos, index, _library!.Thumbnails, PathOf);
-            ApplyTheme();
+            ShowViewer(Gallery.Photos, index);
         };
         Viewer.TitleBarChanged += LetClicksThrough;
         Viewer.FavoriteToggled += ToggleFavorite;
@@ -39,6 +40,51 @@ public sealed partial class MainWindow
             LetClicksThrough();
             Gallery.Return(last?.Id);
         };
+    }
+
+    /// <summary>Una foto chiesta da Esplora file. Se è nella libreria si apre con tutti i comandi, altrimenti si guarda e basta.</summary>
+    public async void OpenFile(string file)
+    {
+        try
+        {
+            if (!Root.IsLoaded)
+            {
+                Root.Loaded += (_, _) => OpenFile(file);
+                return;
+            }
+            if (_library is null) return;
+            if (await Task.Run(() => _library.Data.PhotoAt(file)) is { } id)
+            {
+                var photos = await _library.LoadAsync(new());
+                for (var i = 0; i < photos.Count; i++)
+                {
+                    if (photos[i].Id != id) continue;
+                    _folders = _library.Folders().ToDictionary(f => f.Id, f => f.Path);
+                    ShowViewer(photos, i);
+                    return;
+                }
+            }
+            var files = await Task.Run(() => Launch.Beside(file));
+            // Numeri negativi: non possono coincidere con quelli di una foto della libreria.
+            var outside = files.Select((path, i) => new PhotoItem(-1 - i, PhotoItem.Outside, path, null, default, 0, 0, false, false)).ToList();
+            ShowViewer(outside, Math.Max(0, files.FindIndex(f => f.Equals(file, StringComparison.OrdinalIgnoreCase))));
+        }
+        catch (Exception e) { Log.Write(e); }
+    }
+
+    public void ComeForward()
+    {
+        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } minimized) minimized.Restore();
+        SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(nint window);
+
+    private void ShowViewer(IReadOnlyList<PhotoItem> photos, int index)
+    {
+        Viewer.Open(photos, index, _library!.Thumbnails, PathOf);
+        ApplyTheme();
     }
 
     private void SetFullScreen(bool on)

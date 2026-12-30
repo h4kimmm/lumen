@@ -64,7 +64,7 @@ public sealed partial class InspectorView : UserControl
         info.Add(Texts.Get("InfoName"), Path.GetFileName(photo.RelativePath));
         info.Add(Texts.Get("InfoFormat"), Format(photo.RelativePath));
         if (photo.Width > 0) info.Add(Texts.Get("InfoResolution"), $"{photo.Width} × {photo.Height}");
-        info.Add(Texts.Get("InfoTaken"), Texts.Moment(photo.TakenAt));
+        if (!photo.IsOutside) info.Add(Texts.Get("InfoTaken"), Texts.Moment(photo.TakenAt));
         try
         {
             // La dimensione si legge dal disco, che può essere lento o scollegato: il resto è già visibile.

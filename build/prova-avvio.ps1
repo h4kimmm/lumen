@@ -114,6 +114,18 @@ function Interagisci($p) {
     (Trova $finestra 'Nascondi informazioni').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 1
     $null = Trova $finestra 'Mostra informazioni'
   }
+  Passo 'apri-con' {
+    # Una seconda copia di LUMEN deve passare la foto alla finestra aperta e chiudersi.
+    $altrove = Join-Path $env:RUNNER_TEMP 'altrove'; New-Item -ItemType Directory -Force $altrove | Out-Null
+    Copy-Item "$foto\foto1.jpg" "$altrove\esterna 1.jpg"; Copy-Item "$foto\foto2.jpg" "$altrove\esterna 2.jpg"
+    $q = Start-Process $Exe -ArgumentList "`"$altrove\esterna 2.jpg`"" -PassThru
+    if (-not $q.WaitForExit(15000)) { $q.Kill(); throw 'la seconda copia resta aperta' }
+    Start-Sleep 2; $null = Trova $finestra 'esterna 2.jpg'; $null = Trova $finestra '2 di 2'
+  }
+  Passo 'apri-con-libreria' {
+    $q = Start-Process $Exe -ArgumentList "`"$foto\mare\foto3.jpg`"" -PassThru; $null = $q.WaitForExit(15000)
+    Start-Sleep 2; $null = Trova $finestra 'foto3.jpg'; $null = Trova $finestra 'Ruota'; Tasti '{ESC}'
+  }
 }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $foto = Join-Path $env:RUNNER_TEMP 'foto'; New-Item -ItemType Directory -Force "$foto\mare" | Out-Null

@@ -215,6 +215,7 @@ public sealed partial class ViewerView : UserControl
     public void Open(IReadOnlyList<PhotoItem> photos, int index, ThumbnailStore thumbnails, Func<PhotoItem, string> pathOf)
     {
         (_photos, _index, _thumbnails, _pathOf) = (photos, index, thumbnails, pathOf);
+        _ready.Clear();
         Visibility = Visibility.Visible;
         UpdateLayout();
         Show();
@@ -285,7 +286,7 @@ public sealed partial class ViewerView : UserControl
         _index = index;
         Show();
         (FrameworkElementAutomationPeer.FromElement(this))?.RaiseNotificationEvent(
-            AutomationNotificationKind.Other, AutomationNotificationProcessing.MostRecent, PhotoCell.Describe(_photos[index]), "foto");
+            AutomationNotificationKind.Other, AutomationNotificationProcessing.MostRecent, _photos[index].IsOutside ? _name.Text : PhotoCell.Describe(_photos[index]), "foto");
     }
 
     private void Show()
@@ -304,7 +305,9 @@ public sealed partial class ViewerView : UserControl
     {
         var photo = Photo!;
         _name.Text = Path.GetFileName(photo.RelativePath);
-        _date.Text = Texts.Moment(photo.TakenAt);
+        _date.Text = photo.IsOutside ? Texts.Get("OutsideLibrary") : Texts.Moment(photo.TakenAt);
+        // Fuori dalla libreria la foto si guarda soltanto.
+        _heart.Visibility = _rotate.Visibility = photo.IsOutside ? Visibility.Collapsed : Visibility.Visible;
         _heartIcon.Glyph = photo.IsFavorite ? "\uEB52" : "\uEB51";
         Named(_heart, Texts.Get(photo.IsFavorite ? "RemoveFavorite" : "AddFavorite"));
         _position.Text = Texts.Format("PhotoPosition", Texts.Number(_index + 1), Texts.Number(_photos.Count));
@@ -430,9 +433,9 @@ public sealed partial class ViewerView : UserControl
             case VirtualKey.End: Go(_photos.Count - 1); break;
             case VirtualKey.Escape: CloseRequested?.Invoke(); break;
             case VirtualKey.F11: FullScreenRequested?.Invoke(); break;
-            case VirtualKey.F when Photo is { } photo: FavoriteToggled?.Invoke(photo); break;
-            case VirtualKey.R when Photo is { } photo: RotateRequested?.Invoke(photo); break;
-            case VirtualKey.Delete when Photo is { } photo: DeleteRequested?.Invoke(photo); break;
+            case VirtualKey.F when Photo is { IsOutside: false } photo: FavoriteToggled?.Invoke(photo); break;
+            case VirtualKey.R when Photo is { IsOutside: false } photo: RotateRequested?.Invoke(photo); break;
+            case VirtualKey.Delete when Photo is { IsOutside: false } photo: DeleteRequested?.Invoke(photo); break;
             case VirtualKey.I: ToggleInfo(); break;
             case VirtualKey.Add or (VirtualKey)187: Apply(Math.ZoomAt(_state, _state.Zoom * Step, x, y)); break;
             case VirtualKey.Subtract or (VirtualKey)189: Apply(Math.ZoomAt(_state, _state.Zoom / Step, x, y)); break;

@@ -1,11 +1,12 @@
 using Lumen.App.Services;
 using Microsoft.UI.Xaml;
+using Microsoft.Windows.AppLifecycle;
 
 namespace Lumen.App;
 
 public partial class App : Application
 {
-    private Window? _window;
+    private MainWindow? _window;
 
     public App()
     {
@@ -19,6 +20,12 @@ public partial class App : Application
         {
             _window = new MainWindow();
             _window.Activate();
+            if (Launch.File(Environment.GetCommandLineArgs().Skip(1)) is { } file) _window.OpenFile(file);
+            AppInstance.GetCurrent().Activated += (_, e) =>
+            {
+                var asked = Launch.File(e);
+                _window.DispatcherQueue.TryEnqueue(() => { _window.ComeForward(); if (asked is not null) _window.OpenFile(asked); });
+            };
         }
         catch (Exception e)
         {

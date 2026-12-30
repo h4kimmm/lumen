@@ -12,7 +12,13 @@ public sealed record LibraryFolder(long Id, string Path);
 /// </summary>
 public sealed record PhotoItem(
     long Id, long FolderId, string RelativePath, string? Fingerprint,
-    DateTime TakenAt, int Width, int Height, bool IsFavorite, bool IsCloudOnly, int Copies = 1, int Rotation = 0);
+    DateTime TakenAt, int Width, int Height, bool IsFavorite, bool IsCloudOnly, int Copies = 1, int Rotation = 0)
+{
+    /// <summary>La "cartella" di una foto aperta da Esplora file che non fa parte della libreria: il percorso è quello completo.</summary>
+    public const long Outside = 0;
+
+    public bool IsOutside => FolderId == Outside;
+}
 
 /// <summary>Uno dei file che contengono la stessa foto.</summary>
 public sealed record PhotoFile(long Id, long FolderId, string FolderPath, string RelativePath, bool IsCloudOnly)

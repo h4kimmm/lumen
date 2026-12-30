@@ -74,6 +74,17 @@ public sealed partial class LibraryDatabase
         else and(range, [("$from", from.Ticks), ("$to", to.Ticks)]);
     }
 
+    /// <summary>La foto che si trova in questo file, se fa parte della libreria.</summary>
+    public long? PhotoAt(string fullPath)
+    {
+        fullPath = Path.GetFullPath(fullPath);
+        lock (_gate)
+            foreach (var folder in Folders().Where(f => Contains(f.Path, fullPath)))
+                if (Scalar($"SELECT photo_id FROM files f WHERE folder_id=$d AND path=$p COLLATE NOCASE AND {Live}", null,
+                        ("$d", folder.Id), ("$p", Path.GetRelativePath(folder.Path, fullPath))) is long photo) return photo;
+        return null;
+    }
+
     /// <summary>I file che contengono questa foto.</summary>
     public IReadOnlyList<PhotoFile> Copies(long photoId)
     {
