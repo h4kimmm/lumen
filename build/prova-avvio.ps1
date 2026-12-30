@@ -24,7 +24,9 @@ function Punta($x, $y) {
 }
 function Trova($radice, $nome) {
   $c = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $nome)
-  $e = $radice.FindFirst('Descendants', $c); if (-not $e) { throw "L'Assistente vocale non trova: $nome" }; $e
+  # Un elenco che si sta aggiornando può non esserci per un istante.
+  foreach ($volta in 1..5) { $e = $radice.FindFirst('Descendants', $c); if ($e) { return $e }; Start-Sleep -Milliseconds 400 }
+  throw "L'Assistente vocale non trova: $nome"
 }
 function Tasti($tasti) { [Windows.Forms.SendKeys]::SendWait($tasti); Start-Sleep 1 }
 # Ogni passo si prova anche se il precedente fallisce: un solo giro mostra tutti i problemi.
