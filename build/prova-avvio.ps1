@@ -1,8 +1,8 @@
 # Avvia LUMEN con foto generate e salva le schermate nei due temi. Fallisce se l'app si chiude o registra errori.
 param([string]$Exe, [string]$Out)
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient, UIAutomationTypes
-Add-Type -Name Mouse -Namespace Prova -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, System.IntPtr e);'
+Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient, UIAutomationTypes, WindowsBase
+Add-Type -Name Mouse -Namespace Prova -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, System.IntPtr e); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h);'
 function Scatta($nome) {
   $area = [Windows.Forms.Screen]::PrimaryScreen.Bounds
   $bmp = [Drawing.Bitmap]::new($area.Width, $area.Height); $g = [Drawing.Graphics]::FromImage($bmp)
@@ -12,27 +12,47 @@ function Scatta($nome) {
   "::group::schermata $nome"; "IMMAGINE $nome " + [Convert]::ToBase64String($ms.ToArray()); '::endgroup::'
   $g.Dispose(); $bmp.Dispose()
 }
-function Punta($x, $y) { [Windows.Forms.Cursor]::Position = [Drawing.Point]::new([int]$x, [int]$y); [Prova.Mouse]::mouse_event(1, 1, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 700 }
+# Spostamento vero (assoluto, 0-65535), non solo del puntatore: la finestra deve ricevere l'evento.
+function Punta($x, $y) {
+  $area = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+  foreach ($d in 12, 6, 0) {
+    [Prova.Mouse]::mouse_event(0x8001, [int](($x + $d) * 65535 / $area.Width), [int](($y + $d) * 65535 / $area.Height), 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 120
+  }
+  Start-Sleep -Milliseconds 600
+  $sotto = [Windows.Automation.AutomationElement]::FromPoint([Windows.Point]::new($x, $y)).Current
+  "Puntatore $([Windows.Forms.Cursor]::Position), sotto c'è: $($sotto.Name) [$($sotto.ClassName)]"
+}
 function Trova($radice, $nome) {
   $c = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $nome)
   $e = $radice.FindFirst('Descendants', $c); if (-not $e) { throw "L'Assistente vocale non trova: $nome" }; $e
 }
+function Tasti($tasti) { [Windows.Forms.SendKeys]::SendWait($tasti); Start-Sleep 1 }
+# Ogni passo si prova anche se il precedente fallisce: un solo giro mostra tutti i problemi.
+$errori = [Collections.Generic.List[string]]::new()
+function Passo($nome, [scriptblock]$azione) {
+  try { . $azione } catch { $errori.Add("${nome}: $_"); "NON RIUSCITO ${nome}: $_" }
+  Scatta $nome
+}
 # Usa la Home come farebbe una persona: mouse, rotella, tastiera e Assistente vocale.
 function Interagisci($p) {
   $p.Refresh(); $finestra = [Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
-  $r = (Trova $finestra 'Foto').Current.BoundingRectangle
-  Punta ($r.X + 120) ($r.Y + 180); Scatta 'cuore'
-  $cuore = Trova $finestra 'Aggiungi ai preferiti (F)'
-  $cuore.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 1
-  $null = Trova $finestra 'Togli dai preferiti (F)'
-  [Prova.Mouse]::mouse_event(0x800, 0, 0, -120 * 12, [IntPtr]::Zero); Start-Sleep 2; Scatta 'scorrimento'
-  $linea = Trova $finestra 'Linea del tempo'
-  $valore = $linea.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
-  $linea.SetFocus(); [Windows.Forms.SendKeys]::SendWait('{HOME}'); Start-Sleep 1; $primo = $valore.Current.Value
-  [Windows.Forms.SendKeys]::SendWait('{DOWN}'); Start-Sleep 1; $secondo = $valore.Current.Value
-  "Linea del tempo: $primo, poi $secondo"; Scatta 'tastiera-linea'
-  if ($primo -eq $secondo) { throw 'La linea del tempo non si muove con la tastiera' }
-  [Windows.Forms.SendKeys]::SendWait('+{TAB}'); Start-Sleep 1; [Windows.Forms.SendKeys]::SendWait('{RIGHT}'); Start-Sleep 1; Scatta 'tastiera-griglia'
+  $griglia = Trova $finestra 'Foto'; $r = $griglia.Current.BoundingRectangle; "Griglia: $r"
+  $null = [Prova.Mouse]::SetForegroundWindow($p.MainWindowHandle)
+  Passo 'cuore' { Punta ($r.X + 120) ($r.Y + 180); $null = Trova $finestra 'Aggiungi ai preferiti (F)' }
+  Passo 'preferita' {
+    (Trova $finestra 'Aggiungi ai preferiti (F)').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 1
+    $null = Trova $finestra 'Togli dai preferiti (F)'
+  }
+  Passo 'scorrimento' { [Prova.Mouse]::mouse_event(0x800, 0, 0, -120 * 12, [IntPtr]::Zero); Start-Sleep 2 }
+  Passo 'tastiera-linea' {
+    $linea = Trova $finestra 'Linea del tempo'
+    $valore = $linea.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
+    $linea.SetFocus(); Tasti '{HOME}'; $primo = $valore.Current.Value
+    Tasti '{DOWN}'; $secondo = $valore.Current.Value
+    "Linea del tempo: $primo, poi $secondo"
+    if ($primo -eq $secondo) { throw 'non si muove con la tastiera' }
+  }
+  Passo 'tastiera-griglia' { Tasti '+{TAB}'; Tasti '{RIGHT}'; "Focus su: $([Windows.Automation.AutomationElement]::FocusedElement.Current.Name)" }
 }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $foto = Join-Path $env:RUNNER_TEMP 'foto'; New-Item -ItemType Directory -Force "$foto\mare" | Out-Null
@@ -70,3 +90,4 @@ foreach ($tema in 'chiaro', 'scuro') {
 $dopo = Get-ChildItem $foto -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Path) $($_.Hash)" }
 if (Compare-Object $prima $dopo) { throw 'Gli originali sono cambiati' }
 'Originali intatti'
+if ($errori.Count) { throw ($errori -join '; ') }
