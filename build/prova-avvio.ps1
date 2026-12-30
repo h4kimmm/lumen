@@ -309,7 +309,7 @@ function Interagisci($p) {
   Passo 'descrizione-cane' { Cerca 'un cane sul prato'; Prima 'corgi', 'carlino' }
   Passo 'descrizione-aereo' { Cerca 'aereo in volo'; Prima 'jet', 'navetta' }
   Passo 'descrizione-auto' { Cerca 'macchina sportiva gialla'; Prima 'auto' }
-  Passo 'colore-scritto' { Cerca 'rosa'; Prima 'petali', 'ibisco' }
+  Passo 'colore-scritto' { Cerca 'rosa'; if ((Conta) -notmatch 'dal contenuto$') { throw "trovate $(Conta)" } }  # la prima può essere una sfumatura rosa generata
   Passo 'simili' { Cerca 'fiore'; Prima 'petali', 'ibisco', 'margherite'; Tasti '{ENTER}'; Start-Sleep 2; Tasti 's'; Start-Sleep 2; "Simili: $(Conta)"; Prima 'petali', 'ibisco', 'margherite' }
   Passo 'colore-filtro' { Premi 'Foto, 75 foto'; Premi 'Filtra'; Tasti '{DOWN 4}'; Tasti '{RIGHT}'; Scatta 'menu-colore'; Tasti '{DOWN 4}'; Tasti '{ENTER}'; Start-Sleep 1; "Verdi: $(Conta)"; $null = Trova $finestra 'Filtra, filtri attivi' }
   Passo 'analisi-pausa' {
@@ -317,7 +317,8 @@ function Interagisci($p) {
     foreach ($i in 1..40) { $b = [Drawing.Bitmap]::new(900, 600); $b.SetPixel($i, 1, [Drawing.Color]::Red); $b.Save("$env:RUNNER_TEMP\pausa$i.png"); $b.Dispose() }
     Move-Item "$env:RUNNER_TEMP\pausa*.png" $foto
     foreach ($volta in 1..60) { $c = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'Metti in pausa'); if ($finestra.FindFirst('Descendants', $c)) { break }; Start-Sleep -Milliseconds 200 }
-    Premi 'Metti in pausa'; Start-Sleep 1; $null = Trova $finestra 'Riprendi'; Scatta 'analisi-ferma'; Premi 'Riprendi'; Start-Sleep 12; $null = Trova $finestra 'Tutte le foto sono analizzate.'
+    Premi 'Metti in pausa'; Start-Sleep 1; $null = Trova $finestra 'Riprendi'; Scatta 'analisi-ferma'; Premi 'Riprendi'; Cerca 'cane'; Scatta 'ricerca-parziale'; Premi 'Impostazioni'
+    foreach ($volta in 1..15) { try { $null = Trova $finestra 'Tutte le foto sono analizzate.'; break } catch { if ($volta -eq 15) { throw } } }
     Remove-Item "$foto\pausa*.png"; Start-Sleep 5; $null = Trova $finestra 'Foto, 75 foto'
   }
 }
