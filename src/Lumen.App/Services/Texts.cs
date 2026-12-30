@@ -13,6 +13,10 @@ public static class Texts
     public static string Format(string key, params object[] args) => string.Format(Italian, Get(key), args);
     public static string Month(DateOnly date) => Capital(date.ToString("MMMM yyyy", Italian));
     public static string Day(DateOnly date) => Capital(date.ToString("dddd d", Italian));
+    public static string Moment(DateTime time) => time.ToString("d MMM yyyy, HH:mm", Italian);
+    public static string FileSize(long bytes) => bytes >= 1 << 20
+        ? (bytes / 1048576.0).ToString("N1", Italian) + " MB"
+        : Math.Max(1, bytes / 1024).ToString("N0", Italian) + " KB";
     public static string Number(int value) => value.ToString("N0", Italian);
     public static string Photos(int count) => count == 1 ? Get("PhotoCountOne") : Format("PhotoCountMany", Number(count));
 

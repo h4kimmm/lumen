@@ -96,6 +96,11 @@
         <Setter Property="BorderThickness" Value="2" />
         <Setter Property="IsHitTestVisible" Value="False" />
     </Style>
+    <Style x:Key="InspectorPanel" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource CanvasBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource SilverBrush}" />
+        <Setter Property="BorderThickness" Value="1,0,0,0" />
+    </Style>
     <Style x:Key="StickyMonth" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource CanvasBrush}" />
         <Setter Property="IsHitTestVisible" Value="False" />

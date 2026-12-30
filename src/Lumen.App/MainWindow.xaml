@@ -45,13 +45,20 @@
             <FontIcon Glyph="&#xE710;" FontSize="16" />
         </Button>
 
+        <Button x:Name="InspectorButton" Grid.Column="1" Width="40" Height="40" Padding="0" Margin="0,0,196,0" HorizontalAlignment="Right" VerticalAlignment="Center"
+                Background="Transparent" BorderThickness="0" Click="OnToggleInspector" IsEnabled="False">
+            <FontIcon Glyph="&#xE90D;" FontSize="16" />
+        </Button>
+
         <Grid x:Name="GalleryArea" Grid.Row="1" Grid.Column="1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="80" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <controls:GalleryView x:Name="Gallery" Margin="28,0,0,0" />
             <controls:TimelineRail x:Name="Timeline" Grid.Column="1" Margin="0,16,0,16" UseSystemFocusVisuals="True" />
+            <controls:InspectorView x:Name="Inspector" Grid.Column="2" Visibility="Collapsed" />
         </Grid>
 
         <StackPanel x:Name="Empty" Grid.Row="1" Grid.Column="1" MaxWidth="420" Spacing="10" Margin="28,0,28,64" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">

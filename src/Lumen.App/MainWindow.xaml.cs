@@ -19,6 +19,7 @@ public sealed partial class MainWindow : Window
     private Dictionary<long, string> _folders = [];
     private string _sidebarState = "";
     private bool _refreshing, _refreshAgain;
+    private bool _wantsInspector = true;
 
     public MainWindow()
     {
@@ -41,6 +42,8 @@ public sealed partial class MainWindow : Window
         Gallery.LayoutChanged += () => Timeline.SetMonths(TimelineScale.Build(Gallery.Layout), Gallery.Offset);
         Gallery.Scrolled += Timeline.SetOffset;
         Gallery.FavoriteToggled += ToggleFavorite;
+        Gallery.SelectionChanged += _ => ShowInspector();
+        ShowInspector();
         Timeline.Navigate += offset => Gallery.ScrollTo(offset);
         Closed += (_, _) => _library?.Dispose();
 
@@ -98,7 +101,8 @@ public sealed partial class MainWindow : Window
 
     private void Show(IReadOnlyList<PhotoItem> photos, int folderCount)
     {
-        Gallery.SetPhotos(photos, _library!.Thumbnails, p => _folders.TryGetValue(p.FolderId, out var root) ? Path.Combine(root, p.RelativePath) : p.RelativePath);
+        Gallery.SetPhotos(photos, _library!.Thumbnails, PathOf);
+        ShowInspector();
         Progress.IsActive = _library.IsScanning;
         Status.Text = _library.IsScanning ? Texts.Get("Scanning") : "";
         Count.Text = photos.Count > 0 ? Texts.Photos(photos.Count) : "";
@@ -112,6 +116,28 @@ public sealed partial class MainWindow : Window
         else if (_destination.Place == Place.Favorites) ShowEmpty(Texts.Get("NoFavoritesTitle"), Texts.Get("NoFavoritesBody"), canAdd: false);
         else if (_library.IsScanning) ShowEmpty(Texts.Get("Scanning"), "", canAdd: false);
         else ShowEmpty(Texts.Get("NoPhotosTitle"), Texts.Get("NoPhotosBody"), canAdd: _destination.Place == Place.All);
+    }
+
+    private string PathOf(PhotoItem photo) =>
+        _folders.TryGetValue(photo.FolderId, out var root) ? Path.Combine(root, photo.RelativePath) : photo.RelativePath;
+
+    /// <summary>Il pannello si apre con la prima foto selezionata; se viene nascosto resta nascosto finché non lo si riapre.</summary>
+    private void ShowInspector()
+    {
+        var photo = Gallery.Selected;
+        var visible = _wantsInspector && photo is not null;
+        Inspector.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        if (visible) Inspector.Show(photo, PathOf(photo!), _library?.Thumbnails);
+        InspectorButton.IsEnabled = photo is not null;
+        var name = Texts.Get(visible ? "HideInspector" : "ShowInspector");
+        AutomationProperties.SetName(InspectorButton, name);
+        ToolTipService.SetToolTip(InspectorButton, name);
+    }
+
+    private void OnToggleInspector(object sender, RoutedEventArgs e)
+    {
+        _wantsInspector = !_wantsInspector;
+        ShowInspector();
     }
 
     private void ShowEmpty(string title, string body, bool canAdd)

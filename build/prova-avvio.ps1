@@ -52,7 +52,11 @@ function Interagisci($p) {
     "Linea del tempo: $primo, poi $secondo"
     if ($primo -eq $secondo) { throw 'non si muove con la tastiera' }
   }
-  Passo 'tastiera-griglia' { Tasti '+{TAB}'; Tasti '{RIGHT}'; "Focus su: $([Windows.Automation.AutomationElement]::FocusedElement.Current.Name)" }
+  Passo 'tastiera-griglia' { Tasti '+{TAB}'; Tasti '{RIGHT}'; "Focus su: $([Windows.Automation.AutomationElement]::FocusedElement.Current.Name)"; $null = Trova $finestra 'Scattata il' }
+  Passo 'pannello-chiuso' {
+    (Trova $finestra 'Nascondi informazioni').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 1
+    $null = Trova $finestra 'Mostra informazioni'
+  }
 }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $foto = Join-Path $env:RUNNER_TEMP 'foto'; New-Item -ItemType Directory -Force "$foto\mare" | Out-Null

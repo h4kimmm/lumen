@@ -32,4 +32,14 @@
   <data name="AddFavorite"><value>Aggiungi ai preferiti (F)</value></data>
   <data name="RemoveFavorite"><value>Togli dai preferiti (F)</value></data>
   <data name="FavoritePhoto"><value>{0}, preferita</value></data>
+  <data name="InspectorName"><value>Informazioni sulla foto</value></data>
+  <data name="InspectorPreview"><value>Anteprima</value></data>
+  <data name="InspectorInfo"><value>Informazioni</value></data>
+  <data name="ShowInspector"><value>Mostra informazioni</value></data>
+  <data name="HideInspector"><value>Nascondi informazioni</value></data>
+  <data name="InfoName"><value>Nome</value></data>
+  <data name="InfoFormat"><value>Formato</value></data>
+  <data name="InfoResolution"><value>Risoluzione</value></data>
+  <data name="InfoSize"><value>Dimensione</value></data>
+  <data name="InfoTaken"><value>Scattata il</value></data>
 </root>

@@ -39,6 +39,9 @@ public sealed partial class GalleryView : UserControl
     public event Action? LayoutChanged;
     public event Action<double>? Scrolled;
     public event Action<PhotoItem>? FavoriteToggled;
+    public event Action<PhotoItem>? SelectionChanged;
+
+    public PhotoItem? Selected => IndexOf(_selectedId) is >= 0 and var index ? _photos[index] : null;
 
     public GalleryLayout Layout => _layout;
     public double Offset => _scroll.VerticalOffset;
@@ -88,6 +91,10 @@ public sealed partial class GalleryView : UserControl
 
     private (long Id, double Delta)? Anchor()
     {
+        // Una foto selezionata e visibile resta dov'è, anche quando il pannello si apre e la griglia si stringe.
+        if (IndexOf(_selectedId) is >= 0 and var selected && RowOf(selected) is { } at
+            && at.Top + at.Height > _scroll.VerticalOffset + JustifiedLayout.MonthHeight && at.Top < _scroll.VerticalOffset + _scroll.ViewportHeight)
+            return (_selectedId!.Value, _scroll.VerticalOffset - at.Top);
         if (_scroll.VerticalOffset <= 0) return null;
         foreach (var block in _layout.Blocks.Take(_layout.Visible(_scroll.VerticalOffset, _scroll.VerticalOffset + _scroll.ViewportHeight)))
             if (block.Kind == BlockKind.Row) return (_photos[block.First].Id, _scroll.VerticalOffset - block.Top);
@@ -224,7 +231,13 @@ public sealed partial class GalleryView : UserControl
         _selectedId = _photos[index].Id;
         foreach (var cell in _cells.Values) cell.SetSelected(cell.Photo?.Id == _selectedId);
         Announce(PhotoCell.Describe(_photos[index]));
-        if (!reveal || RowOf(index) is not { } row) return;
+        if (reveal) Reveal(index);
+        SelectionChanged?.Invoke(_photos[index]);
+    }
+
+    private void Reveal(int index)
+    {
+        if (RowOf(index) is not { } row) return;
         // Sopra resta il mese fisso, e la riga deve mostrare anche la sua data.
         const double air = 16, above = JustifiedLayout.MonthHeight + JustifiedLayout.DayHeight;
         if (row.Top - above < _scroll.VerticalOffset) ScrollTo(row.Top - above);
