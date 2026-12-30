@@ -16,7 +16,7 @@ Campione: 122 foto di Open Images e 66 ricerche in italiano (`prova-ai-ricerche.
 Si usa l'ultima riga. La versione int8 già pronta rovina l'italiano, quindi non va usata.
 
 - Immagini: `vision_model_q4.onnx`, 63 MB, circa 150 ms per foto con 2 thread e 126 MB di memoria.
-- Testo: `text_model_q4.onnx` senza la tabella del vocabolario (56 MB), circa 30 ms per ricerca con 4 thread.
+- Testo: `text_model_q4.onnx` senza la tabella del vocabolario (56 MB), circa 30 ms per ricerca con 4 thread e 140 MB di memoria.
 - Vocabolario: 256.000 righe da 768 valori int8 con una scala per riga (197 MB). Si mappa da disco e si leggono solo le righe delle parole cercate.
 
 `build/prepara-modello.py` crea i due file del testo. Testo in minuscolo, fine frase = 1, riempimento = 0 fino a 64.
