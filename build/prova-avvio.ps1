@@ -145,6 +145,30 @@ function Interagisci($p) {
     Premi 'Aggiungi singole foto'; Start-Sleep 3; Tasti $unica; Scatta 'scelta-file'; Tasti '{ENTER}'; Start-Sleep 5
     $null = Trova $finestra 'Foto, 61 foto'; $null = Trova $finestra 'altrove, 1 foto'
   }
+  # Un'unità finta con la cartella DCIM, come la scheda di una fotocamera: una foto già in LUMEN e due nuove.
+  $scheda = Join-Path $env:RUNNER_TEMP 'scheda'; New-Item -ItemType Directory -Force "$scheda\DCIM\100" | Out-Null
+  Copy-Item "$foto\foto1.jpg" "$scheda\DCIM\100\IMG_1.jpg"
+  foreach ($n in 2, 4) { [IO.File]::WriteAllBytes("$scheda\DCIM\100\IMG_$n.jpg", [IO.File]::ReadAllBytes("$foto\foto$n.jpg") + [byte]$n) }
+  subst X: $scheda
+  Passo 'importa' {
+    Premi 'Aggiungi foto'; Premi 'Importa da scheda o telefono'; Start-Sleep 6
+    $null = Trova $finestra '2 selezionate su 3, 1 già in LUMEN'; $null = Trova $finestra 'IMG_1.jpg, Già in LUMEN'
+  }
+  Passo 'importate' {
+    Premi 'Importa 2 foto'; Start-Sleep 6; $null = Trova $finestra 'Foto, 63 foto'
+    if ((Get-ChildItem "$scheda\DCIM\100").Count -ne 3) { throw 'la copia ha toccato la scheda' }
+    if (Get-ChildItem ([Environment]::GetFolderPath('MyPictures')) -Recurse -Force -Filter '*.lumen*') { throw 'sono rimasti file provvisori' }
+  }
+  Passo 'importa-sposta' {
+    Premi 'Aggiungi foto'; Premi 'Importa da scheda o telefono'; Start-Sleep 6
+    (Trova $finestra 'Sposta').GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Premi 'Seleziona tutte'
+    Scatta 'sposta-tutte'; Premi 'Importa 3 foto'; Start-Sleep 5
+    # Due c'erano già: restano sulla scheda. Quella nuova per la cartella viene spostata.
+    $null = Trova $finestra '3 foto importate'
+    if ((Get-ChildItem "$scheda\DCIM\100").Count -ne 2) { throw "sulla scheda restano $((Get-ChildItem "$scheda\DCIM\100").Count) foto" }
+    Tasti '{ENTER}'
+  }
+  subst X: /d
 }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $foto = Join-Path $env:RUNNER_TEMP 'foto'; New-Item -ItemType Directory -Force "$foto\mare" | Out-Null

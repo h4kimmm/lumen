@@ -161,6 +161,14 @@ public sealed partial class LibraryDatabase : IDisposable
                     r.IsDBNull(5) ? null : r.GetString(5), r.GetBoolean(6), r.GetBoolean(7)));
     }
 
+    /// <summary>Le foto presenti ora nella libreria, per non importarle due volte. Dal telefono si hanno solo nome e dimensione.</summary>
+    public (IReadOnlySet<string> Fingerprints, IReadOnlySet<(string Name, long Size)> Files) Present()
+    {
+        var files = KnownFiles().Where(f => !f.IsMissing).ToList();
+        return (files.Where(f => f.Fingerprint is not null).Select(f => f.Fingerprint!).ToHashSet(),
+            files.Select(f => (Path.GetFileName(f.RelativePath).ToUpperInvariant(), f.Size)).ToHashSet());
+    }
+
     public void Apply(ScanChanges changes)
     {
         if (changes.IsEmpty) return;

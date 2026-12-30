@@ -12,6 +12,7 @@ public static class Texts
     public static string Get(string key) => Loader.GetString(key);
     public static string Format(string key, params object[] args) => string.Format(Italian, Get(key), args);
     public static string Month(DateOnly date) => Capital(date.ToString("MMMM yyyy", Italian));
+    public static string MonthName(DateTime time) => Capital(time.ToString("MMMM", Italian));
     public static string Day(DateOnly date) => Capital(date.ToString("dddd d", Italian));
     public static string Moment(DateTime time) => time.ToString("d MMM yyyy, HH:mm", Italian);
     public static string Decimal(double value) => value.ToString("0.#", Italian);
