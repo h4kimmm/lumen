@@ -105,6 +105,13 @@ public sealed partial class GalleryView : UserControl
         Rebuild(anchor);
     }
 
+    public void ClearSelection()
+    {
+        _selection.Clear();
+        _chosen = null;
+        foreach (var cell in _cells.Values) cell.SetSelected(false);
+    }
+
     /// <param name="size">Da 0 a 3.</param>
     public void SetSize(int size)
     {

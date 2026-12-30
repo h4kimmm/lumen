@@ -189,6 +189,9 @@ public sealed partial class MainWindow : Window
         PageHeader.Margin = new Thickness(0, 0, place == Place.Bin ? 300 : 56, 0);
     }
 
+    /// <summary>La riga o la finestra da cui si arriva non c'è più: la tastiera passa alle foto.</summary>
+    private bool _focusGallery;
+
     private void Show(IReadOnlyList<PhotoItem> photos, SidebarData data)
     {
         ShowPage(null);
@@ -204,6 +207,7 @@ public sealed partial class MainWindow : Window
         {
             Empty.Visibility = Visibility.Collapsed;
             GalleryArea.Visibility = Visibility.Visible;
+            if (_focusGallery) Gallery.Focus(FocusState.Programmatic);
         }
         else if (data.Roots.Count == 0) ShowEmpty(Texts.Get("EmptyTitle"), Texts.Get("EmptyBody"), canAdd: true);
         else if (_search.Length > 0) ShowEmpty(Texts.Get("NoResultsTitle"), Texts.Get("NoResultsBody"), canAdd: false);
@@ -214,6 +218,7 @@ public sealed partial class MainWindow : Window
         else if (_library.IsScanning) ShowEmpty(Texts.Get("Scanning"), "", canAdd: false);
         else if (_destination.Place == Place.Recent) ShowEmpty(Texts.Get("NoPhotosTitle"), Texts.Get("NoRecentBody"), canAdd: false);
         else ShowEmpty(Texts.Get("NoPhotosTitle"), Texts.Get("NoPhotosBody"), canAdd: _destination.Place == Place.Photos);
+        _focusGallery = false;
     }
 
     private string PageName(SidebarData data)
@@ -243,6 +248,8 @@ public sealed partial class MainWindow : Window
         _destination = destination;
         _search = SearchBox.Text = "";
         Sidebar.SetActive(destination);
+        // Scelte fatte altrove potrebbero restare fuori vista e finire eliminate per sbaglio.
+        Gallery.ClearSelection();
         Gallery.ScrollTo(0);
         Refresh();
     }
