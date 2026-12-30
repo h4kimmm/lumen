@@ -18,7 +18,11 @@ namespace Lumen.App.Controls;
 /// </summary>
 public sealed partial class GalleryView : UserControl
 {
-    private const double RowHeight = 230, Gap = 4;
+    private const double Gap = 4;
+    /// <summary>Le quattro grandezze del cursore. In ogni riga le foto si allargano un poco per arrivare al bordo.</summary>
+    private static readonly double[] RowHeights = { 130, 175, 230, 340 };
+    /// <summary>Il formato con cui le foto scelte viaggiano verso un album.</summary>
+    public const string DragFormat = "LUMEN.Foto";
 
     private readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     private readonly Canvas _canvas = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
@@ -34,6 +38,7 @@ public sealed partial class GalleryView : UserControl
     private GalleryLayout _layout = GalleryLayout.Empty;
     private Func<PhotoItem, string> _pathOf = p => p.RelativePath;
     private ThumbnailStore? _thumbnails;
+    private int _size = 2;
     private readonly Selection _selection = new();
     private IReadOnlyList<PhotoItem>? _chosen;
 
@@ -100,6 +105,18 @@ public sealed partial class GalleryView : UserControl
         Rebuild(anchor);
     }
 
+    /// <param name="size">Da 0 a 3.</param>
+    public void SetSize(int size)
+    {
+        size = Math.Clamp(size, 0, RowHeights.Length - 1);
+        if (size == _size) return;
+        var anchor = Anchor();
+        _size = size;
+        // Le miniature vanno rilette alla nuova misura, altrimenti ingrandite sarebbero sfocate.
+        foreach (var index in _cells.Keys.ToList()) Recycle(index);
+        Rebuild(anchor);
+    }
+
     public void ScrollTo(double offset, bool animate = false) => _scroll.ChangeView(null, offset, null, !animate);
 
     private (long Id, double Delta)? Anchor()
@@ -120,7 +137,7 @@ public sealed partial class GalleryView : UserControl
     {
         var width = Math.Floor(_scroll.ActualWidth);
         if (width <= 0) return;
-        _layout = JustifiedLayout.Build(_photos, width, RowHeight, Gap);
+        _layout = JustifiedLayout.Build(_photos, width, RowHeights[_size], Gap);
         _canvas.Width = width;
         _canvas.Height = _layout.TotalHeight;
 
@@ -203,7 +220,14 @@ public sealed partial class GalleryView : UserControl
         {
             if (!_spareCells.TryPop(out cell!))
             {
-                cell = new PhotoCell();
+                cell = new PhotoCell { CanDrag = true };
+                cell.DragStarting += (s, e) =>
+                {
+                    if (((PhotoCell)s).Photo is not { } dragged) { e.Cancel = true; return; }
+                    if (!_selection.Contains(dragged.Id)) Select(IndexOf(dragged.Id), false);
+                    e.Data.SetData(DragFormat, string.Join(' ', Chosen.Select(p => p.Id)));
+                    e.Data.RequestedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Copy;
+                };
                 cell.Tapped += (s, _) => { Focus(FocusState.Pointer); Pick(((PhotoCell)s).Index); };
                 cell.FavoriteClicked += photo => FavoriteToggled?.Invoke(new[] { photo });
                 _canvas.Children.Add(cell);

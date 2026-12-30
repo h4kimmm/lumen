@@ -49,7 +49,17 @@ public sealed partial class MainWindow : Window
         Sidebar.DeleteAlbum += album => Run(() => DeleteAlbumAsync(album));
         Sidebar.AddFolder += () => Run(AddFolderAsync);
         Sidebar.RemoveFolder += folder => Run(() => RemoveFolderAsync(folder));
+        Sidebar.PhotosDropped += (album, photos) => Run(() => { _library!.Data.AddToAlbum(album, photos); return Task.CompletedTask; });
         Sidebar.SetActive(_destination);
+
+        Gallery.SetSize(_settings.PhotoSize);
+        SizeSlider.Value = Math.Clamp(_settings.PhotoSize, 0, 3);
+        SizeSlider.ValueChanged += (_, e) =>
+        {
+            _settings.PhotoSize = (int)e.NewValue;
+            _settings.Save();
+            Gallery.SetSize(_settings.PhotoSize);
+        };
 
         Gallery.LayoutChanged += () => Timeline.SetMonths(TimelineScale.Build(Gallery.Layout), Gallery.Offset);
         Gallery.Scrolled += Timeline.SetOffset;
@@ -69,6 +79,11 @@ public sealed partial class MainWindow : Window
         {
             _library = new LibraryService(DispatcherQueue);
             _library.Changed += Refresh;
+            foreach (var panel in new[] { Inspector, Viewer.Info })
+            {
+                panel.Connect(_library.Data);
+                panel.TagsRequested += (photo, at) => ShowTagMenu(photo, at);
+            }
             // Per le prove automatiche, che non possono usare la finestra di scelta.
             if (Environment.GetEnvironmentVariable("LUMEN_FOLDER") is { Length: > 0 } folder) _library.AddFolder(folder);
             Refresh();
@@ -253,7 +268,8 @@ public sealed partial class MainWindow : Window
     private void ShowCount()
     {
         var (all, chosen) = (Gallery.Photos.Count, Gallery.Chosen.Count);
-        Count.Text = all == 0 ? "" : chosen > 1 ? Texts.Format("ChosenOf", Texts.Number(chosen), Texts.Number(all)) : Texts.Photos(all);
+        Count.Text = all == 0 ? "" : Texts.Photos(all);
+        ChosenCount.Text = chosen == 0 ? "" : Texts.Chosen(chosen);
     }
 
     private void OnToggleInspector(object sender, RoutedEventArgs e)

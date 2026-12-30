@@ -22,6 +22,12 @@ public sealed partial class PhotoCell : UserControl
     private readonly Button _heart = new() { Style = Styled("HeartButton"), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Collapsed };
     private readonly FontIcon _state = Icon(BrokenGlyph, 22, HorizontalAlignment.Center);
     private readonly Grid _selection = new() { Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+    private readonly TextBlock _copiesText = new() { FontSize = 12, Foreground = new SolidColorBrush(Microsoft.UI.Colors.White) };
+    private readonly Border _copies = new()
+    {
+        Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x8C, 0x1D, 0x1F, 0x22)), CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(8),
+        HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Collapsed, IsHitTestVisible = false,
+    };
     private CancellationTokenSource? _loading;
     private string? _shown;
     private bool _hovered;
@@ -43,10 +49,13 @@ public sealed partial class PhotoCell : UserControl
         PointerCanceled += (_, _) => Hover(false);
         _selection.Children.Add(new Border { Style = Styled("SelectionOuter") });
         _selection.Children.Add(new Border { Style = Styled("SelectionInner"), Margin = new Thickness(3) });
+        _selection.Children.Add(new Border { Style = Styled("SelectionCheck"), Child = new FontIcon { Glyph = "\uE73E", FontSize = 12, Foreground = new SolidColorBrush(Microsoft.UI.Colors.White) } });
+        _copies.Child = _copiesText;
         var root = new Grid();
         root.Children.Add(new Border { Style = Styled("PhotoPlaceholder") });
         root.Children.Add(_state);
         root.Children.Add(_image);
+        root.Children.Add(_copies);
         root.Children.Add(_heart);
         root.Children.Add(_selection);
         // L'immagine riempie la cella e può sporgere: il ritaglio segue le dimensioni.
@@ -67,6 +76,8 @@ public sealed partial class PhotoCell : UserControl
         ShowHeart();
         SetSelected(selected);
         _image.Turn = photo.Rotation;
+        _copies.Visibility = photo.Copies > 1 ? Visibility.Visible : Visibility.Collapsed;
+        if (photo.Copies > 1) _copiesText.Text = Texts.Format("Copies", Texts.Number(photo.Copies));
         AutomationProperties.SetName(this, Describe(photo));
         if (sameImage) return;
 
@@ -87,6 +98,7 @@ public sealed partial class PhotoCell : UserControl
     {
         var date = DateOnly.FromDateTime(photo.TakenAt);
         var text = $"{Path.GetFileName(photo.RelativePath)}, {Texts.Day(date)} {Texts.Month(date)}";
+        if (photo.Copies > 1) text += ", " + Texts.Format("Copies", Texts.Number(photo.Copies));
         return photo.IsFavorite ? Texts.Format("FavoritePhoto", text) : text;
     }
 

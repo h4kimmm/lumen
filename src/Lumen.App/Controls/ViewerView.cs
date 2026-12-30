@@ -63,6 +63,9 @@ public sealed partial class ViewerView : UserControl
     /// <summary>I pulsanti che stanno nella barra del titolo.</summary>
     public IEnumerable<FrameworkElement> TitleBarButtons => new FrameworkElement[] { _back, _heart, _rotate, _showInfo };
 
+    /// <summary>Il pannello informazioni, chiuso finché non lo si chiede.</summary>
+    internal InspectorView Info => _info;
+
     public ViewerView()
     {
         Visibility = Visibility.Collapsed;

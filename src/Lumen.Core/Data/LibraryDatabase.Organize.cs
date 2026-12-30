@@ -204,6 +204,13 @@ public sealed partial class LibraryDatabase
     public void SetTag(long tag, IEnumerable<long> photos, bool on) =>
         Each(on ? "INSERT OR IGNORE INTO photo_tags(tag_id, photo_id) VALUES ($t, $x)" : "DELETE FROM photo_tags WHERE tag_id=$t AND photo_id=$x", photos, ("$t", tag));
 
+    /// <summary>I nomi dei tag di una foto.</summary>
+    public IReadOnlyList<string> TagNames(long photo)
+    {
+        lock (_gate)
+            return Query("SELECT t.name FROM photo_tags pt JOIN tags t ON t.id=pt.tag_id WHERE pt.photo_id=$p ORDER BY t.name COLLATE NOCASE", r => r.GetString(0), ("$p", photo));
+    }
+
     /// <summary>Per ogni tag presente, su quante di queste foto si trova.</summary>
     public IReadOnlyDictionary<long, int> TagsOf(IEnumerable<long> photos)
     {

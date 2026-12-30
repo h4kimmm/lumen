@@ -105,7 +105,6 @@
   <data name="NoAlbumsTitle"><value>Ancora nessun album</value></data>
   <data name="NoAlbumsBody"><value>Creane uno con il pulsante + accanto ad Album.</value></data>
   <data name="Chosen"><value>{0} scelte</value></data>
-  <data name="ChosenOf"><value>{0} foto scelte su {1}</value></data>
   <data name="DeletePhotos"><value>Elimina…</value></data>
   <data name="DeletePhotoTitle"><value>Spostare "{0}" nel Cestino?</value></data>
   <data name="DeletePhotosTitle"><value>Spostare {0} foto nel Cestino?</value></data>
@@ -168,4 +167,15 @@
   <data name="SmartHint"><value>{0} adesso. Quelle nuove che rispettano le regole entrano da sole.</value></data>
   <data name="EmptySmartAlbumBody"><value>Nessuna foto rispetta le regole di questo album. Quelle nuove che le rispettano entreranno da sole.</value></data>
   <data name="ChosenOne"><value>1 scelta</value></data>
+  <data name="Shot"><value>Scatto</value></data>
+  <data name="Camera"><value>Fotocamera</value></data>
+  <data name="Lens"><value>Obiettivo</value></data>
+  <data name="Focal"><value>Focale</value></data>
+  <data name="Aperture"><value>Apertura</value></data>
+  <data name="Exposure"><value>Tempo</value></data>
+  <data name="Copies"><value>{0} copie</value></data>
+  <data name="ChangeTags"><value>Cambia i tag</value></data>
+  <data name="AddTo"><value>Aggiungi a "{0}"</value></data>
+  <data name="SizeLabel.Text"><value>Grandezza</value></data>
+  <data name="SizeSlider.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name"><value>Grandezza delle foto</value></data>
 </root>

@@ -14,6 +14,8 @@ public static class Texts
     public static string Month(DateOnly date) => Capital(date.ToString("MMMM yyyy", Italian));
     public static string Day(DateOnly date) => Capital(date.ToString("dddd d", Italian));
     public static string Moment(DateTime time) => time.ToString("d MMM yyyy, HH:mm", Italian);
+    public static string Decimal(double value) => value.ToString("0.#", Italian);
+    public static string Exposure(double seconds) => seconds < 0.3 ? $"1/{Math.Round(1 / seconds).ToString("0", Italian)} s" : $"{Decimal(seconds)} s";
     public static string Chosen(int count) => count == 1 ? Get("ChosenOne") : Format("Chosen", Number(count));
     public static string Deleted(DateTime time) => (DateTime.Today - time.Date).Days switch
     {

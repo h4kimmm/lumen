@@ -96,7 +96,7 @@ function Interagisci($p) {
     $null = Trova $finestra 'Griglia delle foto'
   }
   function Premi($nome) { (Trova $finestra $nome).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 2 }
-  Passo 'selezione' { Tasti '{HOME}'; Tasti '+{RIGHT}'; $null = Trova $finestra '2 foto scelte su 60' }
+  Passo 'selezione' { Tasti '{HOME}'; Tasti '+{RIGHT}'; $null = Trova $finestra '2 scelte' }
   Passo 'nuovo-tag' { Tasti '+{F10}'; Tasti '{DOWN 3}'; Tasti '{RIGHT}'; Tasti '{ENTER}'; Tasti 'Vacanza' }
   Passo 'pagina-tag' { Tasti '{ENTER}'; Premi 'Tag'; $null = Trova $finestra 'Vacanza, 2 foto' }
   Passo 'foto-del-tag' { Premi 'Vacanza, 2 foto'; $null = Trova $finestra '2 foto' }
@@ -105,6 +105,13 @@ function Interagisci($p) {
     Premi 'Nuovo album'; Tasti 'Quadrate'; (Trova $finestra 'Intelligente').GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep 2
   }
   Passo 'album-intelligente-creato' { Premi 'Crea'; $null = Trova $finestra 'Quadrate, 2 foto' }
+  Passo 'foto-grandi' { Premi 'Foto, 60 foto'; (Trova $finestra 'Grandezza delle foto').GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).SetValue(3); Start-Sleep 2 }
+  Passo 'trascinata' {
+    (Trova $finestra 'Grandezza delle foto').GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).SetValue(0); Start-Sleep 2
+    $a = (Trova $finestra 'Prova, 1 foto').Current.BoundingRectangle; Punta ($r.X + 300) ($r.Y + 130)
+    [Prova.Mouse]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Punta ($r.X + 200) ($r.Y + 60); Punta ($a.X + 90) ($a.Y + 16); [Prova.Mouse]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep 2
+    $null = Trova $finestra 'Prova, 2 foto'
+  }
   Passo 'elimina' { Premi 'Foto, 60 foto'; (Trova $finestra 'Griglia delle foto').SetFocus(); Tasti '{END}'; Tasti '{DELETE}'; $null = Trova $finestra 'Sposta nel Cestino' }
   Passo 'eliminata' { Premi 'Sposta nel Cestino'; Start-Sleep 2; $null = Trova $finestra 'Foto, 59 foto' }
   Passo 'cestino' {
@@ -145,6 +152,8 @@ $misure = @(@(1600,1200), @(1200,1600), @(1600,900), @(1200,1200))
   $path = Join-Path $dir "foto$_.jpg"; $bmp.Save($path, [Drawing.Imaging.ImageFormat]::Jpeg); $g.Dispose(); $bmp.Dispose()
   (Get-Item $path).LastWriteTime = (Get-Date '2026-08-22').AddDays($(if ($_ -le 24) { -[math]::Floor($_ / 8) * 9 } else { -30 - [math]::Floor($_ / 2) }))
 }
+# Una copia identica: deve contare come una foto sola.
+Copy-Item "$foto\mare\foto6.jpg" "$foto\foto6 (2).jpg"
 $prima = Get-ChildItem $foto -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Path) $($_.Hash)" }
 foreach ($tema in 'chiaro', 'scuro') {
   $luce = if ($tema -eq 'chiaro') { 1 } else { 0 }

@@ -43,6 +43,19 @@ public sealed partial class MainWindow
             && !_library!.Data.UpdateTag(tag with { Name = name })) await TellAsync(Texts.Format("NameTaken", name));
     }
 
+    private void ShowTagMenu(PhotoItem photo, Microsoft.UI.Xaml.FrameworkElement at)
+    {
+        var menu = new MenuFlyout();
+        var items = TagMenu(new[] { photo.Id }).Items;
+        while (items.Count > 0)
+        {
+            var item = items[0];
+            items.RemoveAt(0);
+            menu.Items.Add(item);
+        }
+        menu.ShowAt(at);
+    }
+
     /// <summary>Il menu "Tag": un segno di spunta su quelli che hanno già tutte le foto scelte.</summary>
     private MenuFlyoutSubItem TagMenu(long[] photos)
     {
