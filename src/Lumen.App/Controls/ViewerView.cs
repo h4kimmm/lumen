@@ -55,7 +55,7 @@ public sealed partial class ViewerView : UserControl
     private readonly Dictionary<long, Task<BitmapImage?>> _ready = [];
 
     public event Action? CloseRequested, FullScreenRequested, TitleBarChanged;
-    public event Action<PhotoItem>? FavoriteToggled, RotateRequested;
+    public event Action<PhotoItem>? FavoriteToggled, RotateRequested, DeleteRequested;
 
     public bool IsOpen => Visibility == Visibility.Visible;
     public PhotoItem? Photo => _index >= 0 && _index < _photos.Count ? _photos[_index] : null;
@@ -268,6 +268,17 @@ public sealed partial class ViewerView : UserControl
         }
     }
 
+    /// <summary>Foto eliminate: si passa alla successiva, o si esce se non ne restano.</summary>
+    public void Remove(IReadOnlySet<long> ids)
+    {
+        if (Photo is not { } current || ids.Count == 0) return;
+        var before = _photos.Take(_index).Count(p => !ids.Contains(p.Id));
+        _photos = _photos.Where(p => !ids.Contains(p.Id)).ToList();
+        _index = System.Math.Min(before, _photos.Count - 1);
+        if (_photos.Count == 0) CloseRequested?.Invoke();
+        else if (ids.Contains(current.Id)) Show();
+    }
+
     private void Go(int index)
     {
         if (index < 0 || index >= _photos.Count || index == _index) return;
@@ -421,6 +432,7 @@ public sealed partial class ViewerView : UserControl
             case VirtualKey.F11: FullScreenRequested?.Invoke(); break;
             case VirtualKey.F when Photo is { } photo: FavoriteToggled?.Invoke(photo); break;
             case VirtualKey.R when Photo is { } photo: RotateRequested?.Invoke(photo); break;
+            case VirtualKey.Delete when Photo is { } photo: DeleteRequested?.Invoke(photo); break;
             case VirtualKey.I: ToggleInfo(); break;
             case VirtualKey.Add or (VirtualKey)187: Apply(Math.ZoomAt(_state, _state.Zoom * Step, x, y)); break;
             case VirtualKey.Subtract or (VirtualKey)189: Apply(Math.ZoomAt(_state, _state.Zoom / Step, x, y)); break;

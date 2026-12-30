@@ -52,10 +52,14 @@ public sealed partial class MainWindow : Window
 
         Gallery.LayoutChanged += () => Timeline.SetMonths(TimelineScale.Build(Gallery.Layout), Gallery.Offset);
         Gallery.Scrolled += Timeline.SetOffset;
-        Gallery.FavoriteToggled += ToggleFavorite;
+        Gallery.FavoriteToggled += ToggleFavorites;
         Gallery.MenuRequested += ShowPhotoMenu;
+        Gallery.DeleteRequested += photos => Run(() => DeletePhotosAsync(photos));
         PrepareViewer();
-        Gallery.SelectionChanged += _ => ShowInspector();
+        PreparePages();
+        Gallery.SelectionChanged += ShowInspector;
+        // Senza questo, all'avvio il cursore finirebbe nella ricerca.
+        Root.Loaded += (_, _) => Gallery.Focus(FocusState.Programmatic);
         ShowInspector();
         Timeline.Navigate += offset => Gallery.ScrollTo(offset);
         Closed += (_, _) => _library?.Dispose();
@@ -109,6 +113,7 @@ public sealed partial class MainWindow : Window
                     Go(new(Place.Photos));
                     continue;
                 }
+                if (destination.IsList && search.Length == 0) { ShowList(data); continue; }
                 var filter = search.Length > 0 ? new PhotoFilter(Search: SearchQuery.Parse(search, DateOnly.FromDateTime(DateTime.Now))) : destination.Filter;
                 var photos = await _library.LoadAsync(filter);
                 if (destination != _destination || search != _search) { _refreshAgain = true; continue; }
@@ -122,19 +127,37 @@ public sealed partial class MainWindow : Window
     private static bool Exists(Destination destination, SidebarData data) => destination.Place switch
     {
         Place.Album => data.Albums.Any(a => a.Id == destination.Id),
+        Place.Tag => data.Tags.Any(t => t.Id == destination.Id),
         Place.Folder => data.Roots.Any(f => f.Id == destination.Id),
         _ => true,
     };
 
+    private void ShowList(SidebarData data)
+    {
+        var tags = _destination.Place == Place.Tags;
+        var count = tags ? data.Tags.Count : data.Albums.Count;
+        PageTitle.Text = PageName(data);
+        Count.Text = Status.Text = "";
+        Progress.IsActive = false;
+        GalleryArea.Visibility = InspectorButton.Visibility = Visibility.Collapsed;
+        if (tags) Tags.Show(data.Tags, data.Categories); else Albums.Show(data.Albums, _library!.Thumbnails);
+        if (count == 0 && tags) ShowEmpty(Texts.Get("NoTagsTitle"), Texts.Get("NoTagsBody"), canAdd: false);
+        else if (count == 0) ShowEmpty(Texts.Get("NoAlbumsTitle"), Texts.Get("NoAlbumsBody"), canAdd: false);
+        else Empty.Visibility = Visibility.Collapsed;
+        Tags.Visibility = tags && count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        Albums.Visibility = !tags && count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void Show(IReadOnlyList<PhotoItem> photos, SidebarData data)
     {
+        Tags.Visibility = Albums.Visibility = Visibility.Collapsed;
+        InspectorButton.Visibility = Visibility.Visible;
         Gallery.SetPhotos(photos, _library!.Thumbnails, PathOf);
         if (Viewer.IsOpen) Viewer.Update(photos);
         ShowInspector();
         PageTitle.Text = PageName(data);
         Progress.IsActive = _library.IsScanning;
         Status.Text = _library.IsScanning ? Texts.Get("Scanning") : "";
-        Count.Text = photos.Count > 0 ? Texts.Photos(photos.Count) : "";
 
         if (photos.Count > 0)
         {
@@ -145,6 +168,7 @@ public sealed partial class MainWindow : Window
         else if (_search.Length > 0) ShowEmpty(Texts.Get("NoResultsTitle"), Texts.Get("NoResultsBody"), canAdd: false);
         else if (_destination.Place == Place.Favorites) ShowEmpty(Texts.Get("NoFavoritesTitle"), Texts.Get("NoFavoritesBody"), canAdd: false);
         else if (_destination.Place == Place.Album) ShowEmpty(Texts.Get("EmptyAlbumTitle"), Texts.Get("EmptyAlbumBody"), canAdd: false);
+        else if (_destination.Place == Place.Tag) ShowEmpty(Texts.Get("NoPhotosTitle"), Texts.Get("EmptyTagBody"), canAdd: false);
         else if (_library.IsScanning) ShowEmpty(Texts.Get("Scanning"), "", canAdd: false);
         else if (_destination.Place == Place.Recent) ShowEmpty(Texts.Get("NoPhotosTitle"), Texts.Get("NoRecentBody"), canAdd: false);
         else ShowEmpty(Texts.Get("NoPhotosTitle"), Texts.Get("NoPhotosBody"), canAdd: _destination.Place == Place.Photos);
@@ -158,6 +182,9 @@ public sealed partial class MainWindow : Window
             case Place.Favorites: return Texts.Get("Favorites");
             case Place.Recent: return Texts.Get("Recent");
             case Place.Album: return data.Albums.First(a => a.Id == _destination.Id).Name;
+            case Place.Tags: return Texts.Get("Tags");
+            case Place.Albums: return Texts.Get("AllAlbums");
+            case Place.Tag: return data.Tags.First(t => t.Id == _destination.Id).Name;
             case Place.Folder:
                 var path = Path.Combine(_folders[_destination.Id], _destination.SubPath);
                 return Path.GetFileName(path) is { Length: > 0 } name ? name : path;
@@ -183,13 +210,21 @@ public sealed partial class MainWindow : Window
     private void ShowInspector()
     {
         var photo = Gallery.Selected;
-        var visible = _wantsInspector && photo is not null;
+        // Con più foto scelte i dati di una sola confonderebbero: il conteggio dice cosa si sta facendo.
+        var visible = _wantsInspector && photo is not null && Gallery.Chosen.Count == 1;
+        ShowCount();
         Inspector.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         if (visible) Inspector.Show(photo, PathOf(photo!), _library?.Thumbnails);
-        InspectorButton.IsEnabled = photo is not null;
+        InspectorButton.IsEnabled = photo is not null && Gallery.Chosen.Count == 1;
         var name = Texts.Get(visible ? "HideInspector" : "ShowInspector");
         AutomationProperties.SetName(InspectorButton, name);
         ToolTipService.SetToolTip(InspectorButton, name);
+    }
+
+    private void ShowCount()
+    {
+        var (all, chosen) = (Gallery.Photos.Count, Gallery.Chosen.Count);
+        Count.Text = all == 0 ? "" : chosen > 1 ? Texts.Format("ChosenOf", Texts.Number(chosen), Texts.Number(all)) : Texts.Photos(all);
     }
 
     private void OnToggleInspector(object sender, RoutedEventArgs e)

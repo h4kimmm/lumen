@@ -20,7 +20,8 @@ public sealed partial class MainWindow
         };
         Viewer.TitleBarChanged += LetClicksThrough;
         Viewer.FavoriteToggled += ToggleFavorite;
-        Viewer.RotateRequested += Rotate;
+        Viewer.RotateRequested += photo => Rotate(new[] { photo });
+        Viewer.DeleteRequested += photo => Run(() => DeletePhotosAsync(new[] { photo }));
         // Sulla barra del titolo il mouse lo segue Windows, non la foto.
         _titleBarPointer = InputNonClientPointerSource.GetForWindowId(AppWindow.Id);
         _titleBarPointer.PointerMoved += (_, _) => Viewer.Wake();
@@ -28,7 +29,11 @@ public sealed partial class MainWindow
         Viewer.CloseRequested += () =>
         {
             // Esc torna indietro di un passo alla volta: prima la finestra, poi la griglia.
-            if (IsFullScreen) { SetFullScreen(false); return; }
+            if (IsFullScreen)
+            {
+                SetFullScreen(false);
+                if (Viewer.Photo is not null) return;
+            }
             var last = Viewer.Photo;
             Viewer.Close();
             AppWindow.TitleBar.PreferredTheme = TitleBarTheme.UseDefaultAppMode;

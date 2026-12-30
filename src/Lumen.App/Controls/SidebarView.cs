@@ -55,7 +55,7 @@ public sealed partial class SidebarView : UserControl
     public void SetActive(Destination? destination)
     {
         _active = destination;
-        foreach (var (key, row) in _rows) row.SetActive(key == destination);
+        foreach (var (key, row) in _rows) row.SetActive(key == destination?.Entry);
     }
 
     private void Update()
@@ -65,7 +65,7 @@ public sealed partial class SidebarView : UserControl
         // Durante la scansione cambiano solo i numeri: ricreare le voci farebbe perdere il focus.
         if (entries.Select(e => e with { Count = 0 }).SequenceEqual(_shown.Select(e => e with { Count = 0 })))
         {
-            foreach (var entry in entries) if (entry.Destination is { } d) _rows[d].SetCount(entry.Count);
+            foreach (var entry in entries) if (entry.Destination is { IsList: false } d) _rows[d].SetCount(entry.Count);
             _shown = entries;
             return;
         }
@@ -83,8 +83,10 @@ public sealed partial class SidebarView : UserControl
         yield return new(null, new(Place.Photos), PhotosGlyph, Texts.Get("AllPhotos"), data.Counts.All);
         yield return new(null, new(Place.Favorites), HeartGlyph, Texts.Get("Favorites"), data.Counts.Favorites);
         yield return new(null, new(Place.Recent), ClockGlyph, Texts.Get("Recent"), data.Counts.Recent, ToolTip: Texts.Format("RecentHint", Destination.RecentDays));
+        yield return new(null, new(Place.Tags), "\uE8EC", Texts.Get("Tags"), 0);
         yield return new("AlbumsSection", null, "", Texts.Get("AlbumsSection"), 0);
         foreach (var album in data.Albums) yield return new(null, new(Place.Album, album.Id), AlbumGlyph, album.Name, album.Count, Cover: album.Cover, CoverRotation: album.CoverRotation);
+        if (data.Albums.Count > 0) yield return new(null, new(Place.Albums), "\uE8A9", Texts.Get("AllAlbums"), 0);
         yield return new("FoldersSection", null, "", Texts.Get("FoldersSection"), 0);
         foreach (var folder in data.Folders)
         {
@@ -128,7 +130,7 @@ public sealed partial class SidebarView : UserControl
     {
         var destination = entry.Destination!;
         var row = new SidebarRow(entry.Glyph, entry.Name, entry.Level, entry.Expanded);
-        row.SetCount(entry.Count);
+        if (entry.Destination!.IsList) AutomationProperties.SetName(row, entry.Name); else row.SetCount(entry.Count);
         if (entry.Cover is { } cover && _thumbnails!.PathFor(cover) is var path && File.Exists(path)) row.SetCover(path, entry.CoverRotation);
         if (entry.ToolTip is { } tip) ToolTipService.SetToolTip(row, tip);
         if (entry.Offline) row.Opacity = 0.6;

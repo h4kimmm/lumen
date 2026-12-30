@@ -22,7 +22,7 @@ public sealed partial class InspectorView : UserControl
     private string? _path;
 
     /// <summary>Accanto alla foto aperta l'anteprima sarebbe un doppione.</summary>
-    public bool HasPreview { get; init; } = true;
+    public bool HasPreview { get; set; } = true;
 
     public InspectorView()
     {

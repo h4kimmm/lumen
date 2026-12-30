@@ -34,18 +34,22 @@ public sealed partial class GalleryView : UserControl
     private GalleryLayout _layout = GalleryLayout.Empty;
     private Func<PhotoItem, string> _pathOf = p => p.RelativePath;
     private ThumbnailStore? _thumbnails;
-    private long? _selectedId;
+    private readonly Selection _selection = new();
+    private IReadOnlyList<PhotoItem>? _chosen;
 
     public event Action? LayoutChanged;
     public event Action<double>? Scrolled;
-    public event Action<PhotoItem>? FavoriteToggled;
-    public event Action<PhotoItem>? SelectionChanged;
+    public event Action<IReadOnlyList<PhotoItem>>? FavoriteToggled, DeleteRequested;
+    public event Action? SelectionChanged;
     /// <summary>Doppio clic o Invio.</summary>
     public event Action<int>? OpenRequested;
-    /// <summary>Tasto destro, tasto Menu o Maiusc+F10 su una foto, con il punto in cui aprire il menu.</summary>
-    public event Action<PhotoItem, FrameworkElement, Windows.Foundation.Point>? MenuRequested;
+    /// <summary>Tasto destro, tasto Menu o Maiusc+F10 sulle foto scelte, con il punto in cui aprire il menu.</summary>
+    public event Action<IReadOnlyList<PhotoItem>, FrameworkElement, Windows.Foundation.Point>? MenuRequested;
 
-    public PhotoItem? Selected => IndexOf(_selectedId) is >= 0 and var index ? _photos[index] : null;
+    public PhotoItem? Selected => IndexOf(_selection.Current) is >= 0 and var index ? _photos[index] : null;
+
+    /// <summary>Le foto scelte, nell'ordine in cui si vedono.</summary>
+    public IReadOnlyList<PhotoItem> Chosen => _chosen ??= _photos.Where(p => _selection.Contains(p.Id)).ToList();
 
     public IReadOnlyList<PhotoItem> Photos => _photos;
     public GalleryLayout Layout => _layout;
@@ -76,7 +80,7 @@ public sealed partial class GalleryView : UserControl
         GotFocus += (_, _) =>
         {
             // Arrivando con Tab si deve vedere subito da quale foto si parte.
-            if (FocusState == FocusState.Keyboard && IndexOf(_selectedId) < 0) Select(FirstVisible(), true);
+            if (FocusState == FocusState.Keyboard && IndexOf(_selection.Current) < 0) Select(FirstVisible(), true);
         };
         ContextRequested += OnContextRequested;
         KeyDown += OnKeyDown;
@@ -89,6 +93,8 @@ public sealed partial class GalleryView : UserControl
         // La prima foto visibile resta ferma mentre la libreria si riempie.
         var anchor = Anchor();
         _photos = photos;
+        _selection.Keep(photos);
+        _chosen = null;
         _thumbnails = thumbnails;
         _pathOf = pathOf;
         Rebuild(anchor);
@@ -99,9 +105,9 @@ public sealed partial class GalleryView : UserControl
     private (long Id, double Delta)? Anchor()
     {
         // Una foto selezionata e visibile resta dov'è, anche quando il pannello si apre e la griglia si stringe.
-        if (IndexOf(_selectedId) is >= 0 and var selected && RowOf(selected) is { } at
+        if (IndexOf(_selection.Current) is >= 0 and var selected && RowOf(selected) is { } at
             && at.Top + at.Height > _scroll.VerticalOffset + JustifiedLayout.MonthHeight && at.Top < _scroll.VerticalOffset + _scroll.ViewportHeight)
-            return (_selectedId!.Value, _scroll.VerticalOffset - at.Top);
+            return (_selection.Current!.Value, _scroll.VerticalOffset - at.Top);
         if (_scroll.VerticalOffset <= 0) return null;
         foreach (var block in _layout.Blocks.Take(_layout.Visible(_scroll.VerticalOffset, _scroll.VerticalOffset + _scroll.ViewportHeight)))
             if (block.Kind == BlockKind.Row) return (_photos[block.First].Id, _scroll.VerticalOffset - block.Top);
@@ -198,8 +204,8 @@ public sealed partial class GalleryView : UserControl
             if (!_spareCells.TryPop(out cell!))
             {
                 cell = new PhotoCell();
-                cell.Tapped += (s, _) => { Focus(FocusState.Pointer); Select(((PhotoCell)s).Index, false); };
-                cell.FavoriteClicked += photo => FavoriteToggled?.Invoke(photo);
+                cell.Tapped += (s, _) => { Focus(FocusState.Pointer); Pick(((PhotoCell)s).Index); };
+                cell.FavoriteClicked += photo => FavoriteToggled?.Invoke(new[] { photo });
                 _canvas.Children.Add(cell);
             }
             cell.Visibility = Visibility.Visible;
@@ -209,7 +215,7 @@ public sealed partial class GalleryView : UserControl
         cell.Height = row.Height;
         Canvas.SetLeft(cell, _layout.CellX[index]);
         Canvas.SetTop(cell, row.Top);
-        if (cell.Photo != photo) cell.Show(photo, index, photo.Id == _selectedId, _thumbnails!, _pathOf(photo));
+        if (cell.Photo != photo) cell.Show(photo, index, _selection.Contains(photo.Id), _thumbnails!, _pathOf(photo));
     }
 
     private void Recycle(int index)
@@ -235,12 +241,39 @@ public sealed partial class GalleryView : UserControl
     private void Select(int index, bool reveal)
     {
         if (index < 0 || index >= _photos.Count) return;
-        _selectedId = _photos[index].Id;
-        foreach (var cell in _cells.Values) cell.SetSelected(cell.Photo?.Id == _selectedId);
-        Announce(PhotoCell.Describe(_photos[index]));
-        if (reveal) Reveal(index);
-        SelectionChanged?.Invoke(_photos[index]);
+        _selection.Only(_photos[index].Id);
+        Update(index, reveal);
     }
+
+    /// <summary>Un clic: con Ctrl aggiunge o toglie, con Maiusc sceglie tutto l'intervallo.</summary>
+    private void Pick(int index)
+    {
+        if (index < 0 || index >= _photos.Count) return;
+        if (IsDown(VirtualKey.Shift)) _selection.Extend(index, _photos);
+        else if (IsDown(VirtualKey.Control)) _selection.Toggle(_photos[index].Id);
+        else _selection.Only(_photos[index].Id);
+        Update(index, false);
+    }
+
+    /// <summary>Uno spostamento con la tastiera: con Maiusc la selezione si allunga.</summary>
+    private void Step(int index)
+    {
+        if (IsDown(VirtualKey.Shift)) _selection.Extend(index, _photos); else _selection.Only(_photos[index].Id);
+        Update(index, true);
+    }
+
+    private void Update(int index, bool reveal)
+    {
+        _chosen = null;
+        foreach (var cell in _cells.Values) cell.SetSelected(cell.Photo is { } photo && _selection.Contains(photo.Id));
+        var text = PhotoCell.Describe(_photos[index]);
+        Announce(_selection.Count > 1 ? $"{text}. {Texts.Format("Chosen", Texts.Number(_selection.Count))}" : text);
+        if (reveal) Reveal(index);
+        SelectionChanged?.Invoke();
+    }
+
+    private static bool IsDown(VirtualKey key) =>
+        Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
 
     private void Reveal(int index)
     {
@@ -277,7 +310,7 @@ public sealed partial class GalleryView : UserControl
         var point = e.GetCurrentPoint(this);
         if (!point.Properties.IsLeftButtonPressed) return;
         var (now, at, last) = (Environment.TickCount64, point.Position, _lastPress);
-        if (last.Id is not null && now - last.Time <= DoubleClickTime && Math.Abs(at.X - last.At.X) <= DoubleClickReach && Math.Abs(at.Y - last.At.Y) <= DoubleClickReach
+        if (last.Id is not null && !IsDown(VirtualKey.Control) && !IsDown(VirtualKey.Shift) && now - last.Time <= DoubleClickTime && Math.Abs(at.X - last.At.X) <= DoubleClickReach && Math.Abs(at.Y - last.At.Y) <= DoubleClickReach
             && IndexOf(last.Id) is >= 0 and var index)
         {
             _lastPress = default;
@@ -309,14 +342,15 @@ public sealed partial class GalleryView : UserControl
         else
         {
             // Da tastiera il menu si apre al centro della foto selezionata.
-            index = IndexOf(_selectedId);
+            index = IndexOf(_selection.Current);
             if (RowOf(index) is { } row && index >= 0)
                 point = new(_layout.CellX[index] + _layout.CellWidth[index] / 2, Math.Clamp(row.Top + row.Height / 2 - _scroll.VerticalOffset, 0, ActualHeight));
         }
         if (index < 0) return;
         e.Handled = true;
-        Select(index, false);
-        MenuRequested?.Invoke(_photos[index], this, point);
+        // Il menu su una delle foto scelte vale per tutte.
+        if (!_selection.Contains(_photos[index].Id)) Select(index, false);
+        MenuRequested?.Invoke(Chosen, this, point);
     }
 
     private int IndexOf(long? id)
@@ -342,19 +376,22 @@ public sealed partial class GalleryView : UserControl
     private void OnKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (e.Handled || _photos.Count == 0) return;
-        var current = IndexOf(_selectedId);
+        var current = IndexOf(_selection.Current);
         switch (e.Key)
         {
-            case VirtualKey.Left: Select(Math.Max(current - 1, 0), true); break;
-            case VirtualKey.Right: Select(Math.Min(current + 1, _photos.Count - 1), true); break;
-            case VirtualKey.Up: Select(Beside(current, -1), true); break;
-            case VirtualKey.Down: Select(Beside(current, 1), true); break;
+            case VirtualKey.Left: Step(Math.Max(current - 1, 0)); break;
+            case VirtualKey.Right: Step(Math.Min(current + 1, _photos.Count - 1)); break;
+            case VirtualKey.Up: Step(Beside(current, -1)); break;
+            case VirtualKey.Down: Step(Beside(current, 1)); break;
             case VirtualKey.PageUp: ScrollTo(_scroll.VerticalOffset - _scroll.ViewportHeight * 0.9, true); break;
             case VirtualKey.PageDown: ScrollTo(_scroll.VerticalOffset + _scroll.ViewportHeight * 0.9, true); break;
-            case VirtualKey.Home: Select(0, false); ScrollTo(0); break;
-            case VirtualKey.End: Select(_photos.Count - 1, true); break;
+            case VirtualKey.Home: Step(0); ScrollTo(0); break;
+            case VirtualKey.End: Step(_photos.Count - 1); break;
             case VirtualKey.Enter when current >= 0: OpenRequested?.Invoke(current); break;
-            case VirtualKey.F when current >= 0: FavoriteToggled?.Invoke(_photos[current]); break;
+            case VirtualKey.F when current >= 0: FavoriteToggled?.Invoke(Chosen); break;
+            case VirtualKey.Delete when current >= 0: DeleteRequested?.Invoke(Chosen); break;
+            case VirtualKey.A when IsDown(VirtualKey.Control): _selection.All(_photos); Update(IndexOf(_selection.Current), false); break;
+            case VirtualKey.Escape when _selection.Count > 1: Select(current, false); break;
             default: return;
         }
         e.Handled = true;

@@ -25,44 +25,50 @@ public sealed partial class MainWindow
         catch (Exception e) { Log.Write(e); }
     }
 
-    private void ToggleFavorite(PhotoItem photo)
+    private void ToggleFavorite(PhotoItem photo) => ToggleFavorites(new[] { photo });
+
+    /// <summary>Se manca anche solo a una foto, il preferito va a tutte.</summary>
+    private void ToggleFavorites(IReadOnlyList<PhotoItem> photos)
     {
-        _library?.SetFavorite(photo.Id, !photo.IsFavorite);
+        _library?.Data.SetFavorite(photos.Select(p => p.Id), !photos.All(p => p.IsFavorite));
         Refresh();
     }
 
-    private void Rotate(PhotoItem photo)
+    private void Rotate(IReadOnlyList<PhotoItem> photos)
     {
-        _library?.Rotate(new[] { photo.Id });
+        _library?.Data.Rotate(photos.Select(p => p.Id));
         Refresh();
     }
 
-    private void ShowPhotoMenu(PhotoItem photo, FrameworkElement at, Point point)
+    private void ShowPhotoMenu(IReadOnlyList<PhotoItem> photos, FrameworkElement at, Point point)
     {
-        if (_library is null) return;
+        if (_library is null || photos.Count == 0) return;
+        var ids = photos.Select(p => p.Id).ToArray();
         var menu = new MenuFlyout();
-        var favorite = new ToggleMenuFlyoutItem { Text = Texts.Get("FavoriteMenu"), IsChecked = photo.IsFavorite, KeyboardAcceleratorTextOverride = "F" };
-        favorite.Click += (_, _) => ToggleFavorite(photo);
+        var favorite = new ToggleMenuFlyoutItem { Text = Texts.Get("FavoriteMenu"), IsChecked = photos.All(p => p.IsFavorite), KeyboardAcceleratorTextOverride = "F" };
+        favorite.Click += (_, _) => ToggleFavorites(photos);
         menu.Items.Add(favorite);
-        menu.Items.Add(Item("Rotate", () => { Rotate(photo); return Task.CompletedTask; }));
+        menu.Items.Add(Item("Rotate", () => { Rotate(photos); return Task.CompletedTask; }));
 
         var albums = new MenuFlyoutSubItem { Text = Texts.Get("AddToAlbum") };
-        foreach (var album in _library.Albums())
+        foreach (var album in _library.Data.Albums())
         {
             var item = new MenuFlyoutItem { Text = album.Name };
-            item.Click += (_, _) => Run(() => { _library.AddToAlbum(album.Id, new[] { photo.Id }); return Task.CompletedTask; });
+            item.Click += (_, _) => Run(() => { _library.Data.AddToAlbum(album.Id, ids); return Task.CompletedTask; });
             albums.Items.Add(item);
         }
         if (albums.Items.Count > 0) albums.Items.Add(new MenuFlyoutSeparator());
-        albums.Items.Add(Item("NewAlbumMenu", () => CreateAlbumAsync(new[] { photo.Id })));
+        albums.Items.Add(Item("NewAlbumMenu", () => CreateAlbumAsync(ids)));
         menu.Items.Add(albums);
+        menu.Items.Add(TagMenu(ids));
         if (_search.Length == 0 && _destination.Place == Place.Album)
         {
             var album = _destination.Id;
-            menu.Items.Add(Item("RemoveFromAlbum", () => { _library.RemoveFromAlbum(album, new[] { photo.Id }); return Task.CompletedTask; }));
+            menu.Items.Add(Item("RemoveFromAlbum", () => { _library.Data.RemoveFromAlbum(album, ids); return Task.CompletedTask; }));
         }
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(Item("ShowInExplorer", () => { Explorer.Select(PathOf(photo)); return Task.CompletedTask; }));
+        if (photos.Count == 1) menu.Items.Add(Item("ShowInExplorer", () => { Explorer.Select(PathOf(photos[0])); return Task.CompletedTask; }));
+        menu.Items.Add(Item("DeletePhotos", () => DeletePhotosAsync(photos)));
         menu.ShowAt(at, point);
 
         MenuFlyoutItem Item(string text, Func<Task> action)
@@ -75,21 +81,21 @@ public sealed partial class MainWindow
 
     private async Task CreateAlbumAsync(IReadOnlyList<long> photos)
     {
-        if (await AskNameAsync(Texts.Get("NewAlbum"), "", Texts.Get("Create")) is not { } name) return;
-        var album = _library!.CreateAlbum(name);
-        _library.AddToAlbum(album, photos);
+        if (await AskNameAsync(Texts.Get("NewAlbum"), Texts.Get("AlbumName"), "", Texts.Get("Create")) is not { } name) return;
+        var album = _library!.Data.CreateAlbum(name);
+        _library.Data.AddToAlbum(album, photos);
         // Chi crea un album vuoto vuole riempirlo; chi parte da una foto resta dov'è.
         if (photos.Count == 0) Go(new(Place.Album, album));
     }
 
     private async Task RenameAlbumAsync(Album album)
     {
-        if (await AskNameAsync(Texts.Get("RenameAlbum"), album.Name, Texts.Get("Save")) is { } name) _library!.RenameAlbum(album.Id, name);
+        if (await AskNameAsync(Texts.Get("RenameAlbum"), Texts.Get("AlbumName"), album.Name, Texts.Get("Save")) is { } name) _library!.Data.RenameAlbum(album.Id, name);
     }
 
     private async Task DeleteAlbumAsync(Album album)
     {
-        if (await ConfirmAsync(Texts.Format("DeleteAlbumTitle", album.Name), Texts.Get("DeleteAlbumBody"), Texts.Get("DeleteAlbum"))) _library!.DeleteAlbum(album.Id);
+        if (await ConfirmAsync(Texts.Format("DeleteAlbumTitle", album.Name), Texts.Get("DeleteAlbumBody"), Texts.Get("DeleteAlbum"))) _library!.Data.DeleteAlbum(album.Id);
     }
 
     private void OnAddFolder(object sender, RoutedEventArgs e) => Run(AddFolderAsync);
@@ -99,7 +105,7 @@ public sealed partial class MainWindow
         var picker = new FolderPicker(AppWindow.Id) { SuggestedStartLocation = PickerLocationId.PicturesLibrary };
         if (await picker.PickSingleFolderAsync() is not { } picked) return;
         if (_library!.AddFolder(picked.Path) == FolderAddStatus.AlreadyIncluded)
-            await new ContentDialog { XamlRoot = Root.XamlRoot, Title = Texts.Get("FolderAlreadyIncluded"), Content = picked.Path, CloseButtonText = "OK" }.ShowAsync();
+            await TellAsync(Texts.Get("FolderAlreadyIncluded"), picked.Path);
     }
 
     private async Task RemoveFolderAsync(LibraryFolder folder)
@@ -108,6 +114,9 @@ public sealed partial class MainWindow
         if (await ConfirmAsync(Texts.Format("RemoveFolderTitle", name), Texts.Get("RemoveFolderBody"), Texts.Get("RemoveFolder"))) _library!.RemoveFolder(folder.Id);
     }
 
+    private async Task TellAsync(string title, string? body = null) =>
+        await new ContentDialog { XamlRoot = Root.XamlRoot, Title = title, Content = body, CloseButtonText = "OK" }.ShowAsync();
+
     private async Task<bool> ConfirmAsync(string title, string body, string action) => await new ContentDialog
     {
         XamlRoot = Root.XamlRoot, Title = title, Content = body, PrimaryButtonText = action,
@@ -115,9 +124,9 @@ public sealed partial class MainWindow
     }.ShowAsync() == ContentDialogResult.Primary;
 
     /// <returns>Null se si annulla.</returns>
-    private async Task<string?> AskNameAsync(string title, string current, string action)
+    private async Task<string?> AskNameAsync(string title, string label, string current, string action)
     {
-        var box = new TextBox { Text = current, MaxLength = 100, Header = Texts.Get("AlbumName"), MinWidth = 320 };
+        var box = new TextBox { Text = current, MaxLength = 100, Header = label, MinWidth = 320 };
         box.SelectAll();
         var dialog = new ContentDialog
         {

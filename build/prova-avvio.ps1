@@ -95,6 +95,14 @@ function Interagisci($p) {
     Punta ($b.X + 20) ($b.Y + 20); [Prova.Mouse]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [Prova.Mouse]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep 1
     $null = Trova $finestra 'Griglia delle foto'
   }
+  function Premi($nome) { (Trova $finestra $nome).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 2 }
+  Passo 'selezione' { Tasti '{HOME}'; Tasti '+{RIGHT}'; $null = Trova $finestra '2 foto scelte su 60' }
+  Passo 'nuovo-tag' { Tasti '+{F10}'; Tasti '{DOWN 3}'; Tasti '{RIGHT}'; Tasti '{ENTER}'; Tasti 'Vacanza' }
+  Passo 'pagina-tag' { Tasti '{ENTER}'; Premi 'Tag'; $null = Trova $finestra 'Vacanza, 2 foto' }
+  Passo 'foto-del-tag' { Premi 'Vacanza, 2 foto'; $null = Trova $finestra '2 foto' }
+  Passo 'tutti-gli-album' { Premi 'Tutti gli album'; $null = Trova $finestra 'Prova, 1 foto' }
+  Passo 'elimina' { Premi 'Foto, 60 foto'; (Trova $finestra 'Griglia delle foto').SetFocus(); Tasti '{END}'; Tasti '{DELETE}'; $null = Trova $finestra 'Sposta nel Cestino' }
+  Passo 'eliminata' { Premi 'Sposta nel Cestino'; Start-Sleep 2; $null = Trova $finestra 'Foto, 59 foto'; Tasti '{HOME}' }
   Passo 'pannello-chiuso' {
     (Trova $finestra 'Nascondi informazioni').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 1
     $null = Trova $finestra 'Mostra informazioni'

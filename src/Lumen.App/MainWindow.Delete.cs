@@ -1,0 +1,61 @@
+using Lumen.App.Services;
+using Lumen.Core.Data;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+
+namespace Lumen.App;
+
+/// <summary>Eliminare foto: sempre dopo una conferma, sempre nel Cestino di Windows.</summary>
+public sealed partial class MainWindow
+{
+    private async Task DeletePhotosAsync(IReadOnlyList<PhotoItem> photos)
+    {
+        if (_library is null || photos.Count == 0) return;
+        var files = photos.SelectMany(p => _library.Data.Copies(p.Id)).ToList();
+        if (files.Count == 0) return;
+        var chosen = photos.Count == 1 && files.Count > 1 ? await ChooseCopiesAsync(files) : await ConfirmDeleteAsync(photos.Count, files);
+        if (chosen.Count == 0) return;
+
+        var window = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        var left = (await RecycleBin.SendAsync(chosen.Select(f => f.FullPath).ToArray(), window)).ToHashSet();
+        // Un disco scollegato proprio ora non deve far sembrare eliminate le foto.
+        var gone = chosen.Where(f => !left.Contains(f.FullPath) && Directory.Exists(f.FolderPath)).ToList();
+        _library.Data.MarkMissing(gone.Select(f => f.Id));
+        if (Viewer.IsOpen) Viewer.Remove(photos.Where(p => _library.Data.Copies(p.Id).Count == 0).Select(p => p.Id).ToHashSet());
+        if (gone.Count < chosen.Count) await TellAsync(Texts.Format("NotDeleted", Texts.Number(chosen.Count - gone.Count)));
+    }
+
+    private async Task<IReadOnlyList<PhotoFile>> ConfirmDeleteAsync(int photos, List<PhotoFile> files)
+    {
+        var body = Texts.Get("DeletePhotosBody");
+        if (files.Count > photos) body = Texts.Format("DeletePhotosCopies", Texts.Number(files.Count)) + "\n\n" + body;
+        var title = photos == 1 ? Texts.Format("DeletePhotoTitle", Path.GetFileName(files[0].RelativePath)) : Texts.Format("DeletePhotosTitle", Texts.Number(photos));
+        return await ConfirmAsync(title, body, Texts.Get("MoveToBin")) ? files : [];
+    }
+
+    /// <summary>La stessa foto sta in più file: si sceglie quali togliere, e all'inizio nessuno è scelto.</summary>
+    private async Task<IReadOnlyList<PhotoFile>> ChooseCopiesAsync(List<PhotoFile> files)
+    {
+        var list = new StackPanel { Spacing = 6 };
+        list.Children.Add(new TextBlock { Text = Texts.Format("ChooseCopiesBody", Texts.Number(files.Count)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Root.XamlRoot, Title = Texts.Get("ChooseCopiesTitle"), Content = new ScrollViewer { Content = list },
+            PrimaryButtonText = Texts.Get("MoveToBin"), IsPrimaryButtonEnabled = false, CloseButtonText = Texts.Get("Cancel"), DefaultButton = ContentDialogButton.Close,
+        };
+        var boxes = new List<CheckBox>();
+        foreach (var file in files)
+        {
+            var box = new CheckBox { Content = new TextBlock { Text = file.FullPath, TextWrapping = TextWrapping.Wrap } };
+            AutomationProperties.SetName(box, file.FullPath);
+            box.Checked += Update;
+            box.Unchecked += Update;
+            boxes.Add(box);
+            list.Children.Add(box);
+        }
+        return await dialog.ShowAsync() == ContentDialogResult.Primary ? [.. files.Where((_, i) => boxes[i].IsChecked == true)] : [];
+
+        void Update(object sender, RoutedEventArgs e) => dialog.IsPrimaryButtonEnabled = boxes.Any(b => b.IsChecked == true);
+    }
+}
