@@ -192,6 +192,27 @@ public sealed class OrganizeTests : IDisposable
     }
 
     [Fact]
+    public void Copies_written_one_after_the_other_keep_their_details_and_meet_again()
+    {
+        var first = Sample.Scanned(_folder, "a.jpg", "prima");
+        var second = Sample.Scanned(_folder, "b.jpg", "prima");
+        _db.Apply(Sample.Adding(first, second));
+        var photo = Assert.Single(_db.Photos(new()));
+        var details = new FileDetails(new DateTime(2001, 2, 3), 45, 9, "Molo", "Pia");
+        _db.SetDetails(photo.Id, details);
+        var files = _db.Copies(photo.Id);
+        var changed = new[] { first with { Fingerprint = "dopo" }, second with { Fingerprint = "dopo" } };
+
+        foreach (var file in files)
+        {
+            _db.Apply(new ScanChanges([], [(file.Id, changed.Single(c => file.FullPath.EndsWith(c.RelativePath)))], [], []));
+            Assert.All(_db.Photos(new()), p => Assert.Equal(details, _db.Details(p.Id)));
+        }
+
+        Assert.Equal(2, _db.Copies(Assert.Single(_db.Photos(new())).Id).Count);
+    }
+
+    [Fact]
     public void An_edit_changes_shown_size_and_picture_and_an_empty_one_brings_the_photo_back()
     {
         var id = Add("a.jpg");

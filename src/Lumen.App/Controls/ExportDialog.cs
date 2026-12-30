@@ -88,7 +88,7 @@ public sealed class ExportDialog
             }
             catch (Exception e) { Log.Write(e); }
         };
-        _choices.Children.Add(Labelled("InFolder", _folder));
+        _choices.Children.Add(Labelled("SaveIn", _folder));
 
         AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
         _dialog.Content = new ScrollViewer { Content = new StackPanel { Spacing = 12, Children = { _choices, _bar, _status } } };

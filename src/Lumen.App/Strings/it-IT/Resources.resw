@@ -325,4 +325,5 @@
   <data name="WrittenBody"><value>La copia di sicurezza è in {0}</value></data>
   <data name="NotWrittenTitle"><value>Dati non scritti</value></data>
   <data name="NotWrittenBody"><value>{0}: il file è rimasto com'era. Potrebbe essere aperto in un altro programma, protetto o fatto in un modo che LUMEN non sa cambiare senza rischi.</value></data>
+  <data name="SaveIn"><value>Salva in</value></data>
 </root>

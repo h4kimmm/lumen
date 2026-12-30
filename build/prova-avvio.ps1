@@ -41,6 +41,9 @@ function Passo($nome, [scriptblock]$azione) {
 function Rapporto {
   Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-3)} -ErrorAction SilentlyContinue |
     Where-Object ProviderName -in 'Application Error', '.NET Runtime', 'Windows Error Reporting' | Select-Object -First 6 | ForEach-Object { "RAPPORTO $($_.ProviderName):"; $_.Message }
+  $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"; $dump = Get-ChildItem $dumps -Filter *.dmp -ErrorAction SilentlyContinue | Select-Object -First 1
+  "RAPPORTO dump: $dump, cdb presente: $(Test-Path $cdb)"
+  if ($dump -and (Test-Path $cdb)) { & $cdb -z $dump.FullName -c '!analyze -v; .ecxr; k 60; ~*k 12; q' 2>&1 | Select-Object -First 400 | ForEach-Object { "CDB $_" } }
 }
 # Usa la Home come farebbe una persona: mouse, rotella, tastiera e Assistente vocale.
 function Interagisci($p) {
@@ -189,8 +192,14 @@ function Interagisci($p) {
     Premi 'Preferiti, 1 foto'; Premi 'Foto, 63 foto'; $null = Trova $finestra 'Filtra'
   }
   function Scegli($nome) { (Trova $finestra $nome).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep 1 }
-  function Cursore($nome, $valore) { (Trova $finestra $nome).GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).SetValue($valore); Start-Sleep -Milliseconds 600 }
-  function Leggi($nome) { (Trova $finestra $nome).GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).Current.Value }
+  # L'etichetta e il cursore hanno lo stesso nome: serve quello che si può muovere.
+  function TrovaCursore($nome) {
+    $c = [Windows.Automation.AndCondition]::new([Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $nome),
+      [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::IsRangeValuePatternAvailableProperty, $true))
+    $e = $finestra.FindFirst('Descendants', $c); if (-not $e) { throw "nessun cursore: $nome" }; $e
+  }
+  function Cursore($nome, $valore) { (TrovaCursore $nome).GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).SetValue($valore); Start-Sleep -Milliseconds 600 }
+  function Leggi($nome) { (TrovaCursore $nome).GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).Current.Value }
   Passo 'modifica' {
     (Trova $finestra 'Griglia delle foto').SetFocus(); Tasti '{HOME}'; Tasti '{ENTER}'; Start-Sleep 2; Tasti 'e'; Start-Sleep 3
     $null = Trova $finestra 'Torna alla foto (Esc)'; Cursore 'Esposizione' 35; Cursore 'Contrasto' 40; Cursore 'Saturazione' 30
@@ -213,8 +222,13 @@ function Interagisci($p) {
     Passo "esporta-$formato" {
       Premi 'Esporta'; Scegli $formato; Scatta "esporta-scelta-$formato"; Tasti '{ENTER}'; Start-Sleep 5; $null = Trova $finestra 'Foto esportata'
       $file = Get-ChildItem $uscita | Sort-Object LastWriteTime | Select-Object -Last 1
-      $flusso = $file.OpenRead()
-      $immagine = [Windows.Media.Imaging.BitmapFrame]::Create($flusso, 'None', 'OnLoad'); $flusso.Dispose()
+      if ($formato -eq 'WebP') {
+        # Questo Windows non legge i WebP: le misure si prendono dall'intestazione estesa.
+        $b = [IO.File]::ReadAllBytes($file.FullName); if ([Text.Encoding]::ASCII.GetString($b, 8, 8) -ne 'WEBPVP8X') { throw 'intestazione WebP inattesa' }
+        $immagine = [pscustomobject]@{ PixelWidth = 1 + $b[24] + 256 * $b[25]; PixelHeight = 1 + $b[27] + 256 * $b[28]; Format = 'WebP' }
+      } else {
+        $flusso = $file.OpenRead(); $immagine = [Windows.Media.Imaging.BitmapFrame]::Create($flusso, 'None', 'OnLoad'); $flusso.Dispose()
+      }
       "ESPORTATA $($file.Name): $($immagine.PixelWidth) x $($immagine.PixelHeight), $([math]::Round($file.Length / 1KB)) KB, $($immagine.Format)"
       if ($immagine.PixelWidth -ne $immagine.PixelHeight) { throw 'il ritaglio quadrato non è quadrato' }
       Premi 'Chiudi'
@@ -246,15 +260,32 @@ function Interagisci($p) {
     $nuovi = @(Compare-Object $prima (Impronte) | Where-Object SideIndicator -eq '=>'); if ($nuovi.Count -ne 1) { throw "file cambiati: $($nuovi.Count)" }
     $script:scritto = $nuovi[0].InputObject -replace ' [0-9A-F]{64}$', ''
     $copia = Get-ChildItem "$env:LUMEN_DATA\Originali" -Recurse -File | Get-FileHash
-    if ($prima -notcontains "$scritto $($copia.Hash)") { throw 'la copia di sicurezza non è uguale all''originale' }
+    if (@($copia | Where-Object { $prima -contains "$scritto $($_.Hash)" }).Count -eq 0) { throw 'la copia di sicurezza non è uguale all''originale' }
     # Rilettura con il lettore di Windows, non con quello di LUMEN.
     $flusso = [IO.File]::OpenRead($scritto); $dati = [Windows.Media.Imaging.BitmapFrame]::Create($flusso, 'None', 'OnLoad').Metadata
     "SCRITTO $scritto, Windows legge: '$($dati.Title)', '$($dati.Author)', latitudine $($dati.GetQuery('System.GPS.Latitude'))"; $flusso.Dispose()
     if ($dati.Title -ne 'Tramonto dal molo' -or "$($dati.Author)" -ne 'Prova Autore') { throw 'Windows non rilegge i dati' }
   }
   Passo 'dopo-la-scrittura' { Tasti '{ENTER}'; Start-Sleep 4; $null = Trova $finestra 'Tramonto dal molo'; $null = Trova $finestra 'Griglia delle foto' }
+  # Le stesse azioni di fila, senza aspettare che finiscano: una chiusura rara deve saltare fuori qui.
+  Passo 'resistenza' {
+    function Tocca($nome) { (Trova $finestra $nome).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+    foreach ($giro in 1..30) {
+      Tocca 'Impostazioni'; Start-Sleep -Milliseconds (40 * ($giro % 8)); Tocca 'Foto, 63 foto'; Start-Sleep -Milliseconds (60 * ($giro % 6))
+      if ($giro % 3 -eq 0) {
+        Start-Sleep 1; (Trova $finestra 'Griglia delle foto').SetFocus(); Tasti '{END}'; Tasti '{DELETE}'; Tocca 'Sposta nel Cestino'; Start-Sleep 2
+        Tocca 'Cestino'; Start-Sleep 1; Punta ($r.X + 100) ($r.Y + 80); [Prova.Mouse]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [Prova.Mouse]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep 1
+        Tocca 'Ripristina'; Start-Sleep -Milliseconds (300 * ($giro % 5)); Tocca 'Impostazioni'; Start-Sleep 1
+      }
+      if ($p.HasExited) { throw "chiusa al giro $giro" }
+    }
+    Start-Sleep 2; $null = Trova $finestra 'Foto, 63 foto'
+  }
 }
 New-Item -ItemType Directory -Force $Out | Out-Null
+$dumps = Join-Path $env:RUNNER_TEMP 'dump'; New-Item -ItemType Directory -Force $dumps | Out-Null
+$wer = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\Lumen.exe'
+New-Item -Force $wer | Out-Null; Set-ItemProperty $wer DumpFolder $dumps; Set-ItemProperty $wer DumpType 2 -Type DWord
 $foto = Join-Path $env:RUNNER_TEMP 'foto'; New-Item -ItemType Directory -Force "$foto\mare" | Out-Null
 $rnd = [Random]::new(7)
 $misure = @(@(1600,1200), @(1200,1600), @(1600,900), @(1200,1200))

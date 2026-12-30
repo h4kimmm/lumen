@@ -114,7 +114,9 @@ public sealed partial class CropFrame : UserControl
     {
         double w = ActualWidth, h = ActualHeight;
         if (w <= 0 || h <= 0) return;
-        double left = _crop.X * w, top = _crop.Y * h, width = _crop.Width * w, height = _crop.Height * h, right = left + width, bottom = top + height;
+        // Bordi su pixel interi: altrimenti tra le ombre resta una riga appena visibile.
+        double left = Math.Round(_crop.X * w), top = Math.Round(_crop.Y * h), right = Math.Round((_crop.X + _crop.Width) * w), bottom = Math.Round((_crop.Y + _crop.Height) * h);
+        double width = right - left, height = bottom - top;
         Put(_outside[0], 0, 0, w, top);
         Put(_outside[1], 0, bottom, w, h - bottom);
         Put(_outside[2], 0, top, left, height);
