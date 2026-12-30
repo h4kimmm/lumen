@@ -38,10 +38,20 @@ public static class FileWriter
             // Un altro programma può averlo salvato mentre si lavorava: le sue modifiche contano di più.
             before.Refresh();
             if (before.Length != original.Length || !File.ReadAllBytes(path).AsSpan().SequenceEqual(original)) throw new IOException("Il file è cambiato nel frattempo.");
-            File.Replace(temp, path, null);
+            Replace(temp, path);
         }
         finally { File.Delete(temp); }
         return backup;
+    }
+
+    /// <summary>Un antivirus o un'anteprima tengono spesso il file aperto per un attimo: si riprova per circa un secondo.</summary>
+    private static void Replace(string temp, string path)
+    {
+        for (var left = 5; ; left--)
+        {
+            try { File.Replace(temp, path, null); return; }
+            catch (Exception e) when (left > 0 && File.Exists(temp) && e is (IOException or UnauthorizedAccessException)) { Thread.Sleep(200); }
+        }
     }
 
     /// <summary>La foto dev'essere la stessa byte per byte, e i dati nuovi devono potersi rileggere.</summary>

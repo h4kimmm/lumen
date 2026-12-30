@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Lumen.Core.Data;
 using Lumen.Core.Editing;
+using Lumen.Core.Writing;
 using Lumen.Core.Search;
 using Microsoft.Data.Sqlite;
 
@@ -168,6 +169,26 @@ public sealed class OrganizeTests : IDisposable
         // Larghi rispetto agli obiettivi: le macchine di prova sono lente. I valori veri si misurano sul PC.
         Assert.True(list < 1500 && search < 1500 && clock.ElapsedMilliseconds < 1500, $"elenco {list} ms, ricerca {search} ms, cartelle {clock.ElapsedMilliseconds} ms");
         Console.WriteLine($"MISURA elenco {list} ms, ricerca {search} ms, barra laterale {clock.ElapsedMilliseconds} ms");
+    }
+
+    [Fact]
+    public void Changed_details_win_over_the_file_everywhere_and_can_go_back()
+    {
+        var (a, b) = (Add("a.jpg"), Add("b.jpg"));
+        var file = _db.Photos(new()).Single(p => p.Id == a).TakenAt;
+        Assert.Equal(new FileDetails(), _db.Details(a));
+
+        var details = new FileDetails(new DateTime(1987, 3, 4, 5, 6, 7), 38.5, -9.25, "Nonna in giardino", "Zia Pia");
+        _db.SetDetails(a, details);
+
+        Assert.Equal(details, _db.Details(a));
+        Assert.Equal((b, a), (_db.Photos(new())[0].Id, _db.Photos(new())[1].Id));
+        Assert.Equal(a, _db.Photos(new(Sort: PhotoSort.Oldest))[0].Id);
+        foreach (var search in new[] { "marzo 1987", "4 marzo", "1987", "nonna", "pia" }) Assert.EndsWith("a.jpg", Assert.Single(Find(search)));
+        Assert.Equal(a, Assert.Single(_db.Photos(new(Rules: new(true, [new(RuleKind.Date, "1987-03")])))).Id);
+
+        _db.SetDetails(a, new());
+        Assert.Equal(file, _db.Photos(new()).Single(p => p.Id == a).TakenAt);
     }
 
     [Fact]

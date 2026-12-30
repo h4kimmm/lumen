@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Lumen.Core.Editing;
 using Lumen.Core.Search;
+using Lumen.Core.Writing;
 using Microsoft.Data.Sqlite;
 
 namespace Lumen.Core.Data;
@@ -15,6 +16,8 @@ public sealed partial class LibraryDatabase
     // Le misure come si vedono: dopo ritaglio e quarti di giro.
     internal const string EditedWidth = "iif(p.edit IS NULL, f.width, edited_width(p.edit, f.width, f.height))";
     internal const string EditedHeight = "iif(p.edit IS NULL, f.height, edited_height(p.edit, f.width, f.height))";
+    /// <summary>La data scelta in LUMEN, o quella del file.</summary>
+    internal const string Taken = "coalesce(p.taken_at, f.taken_at)";
     private const string Wide = $"iif(p.rotation % 180 = 0, {EditedWidth}, {EditedHeight})", Tall = $"iif(p.rotation % 180 = 0, {EditedHeight}, {EditedWidth})";
 
     private static PhotoEdit? Edit(SqliteDataReader r, int column) => PhotoEdit.FromJson(r.IsDBNull(column) ? null : r.GetString(column));
@@ -56,16 +59,16 @@ public sealed partial class LibraryDatabase
 
         var order = filter.Sort switch
         {
-            PhotoSort.Oldest => "f.taken_at, p.id",
-            PhotoSort.Added => "p.added_at DESC, f.taken_at DESC, p.id DESC",
-            _ => "f.taken_at DESC, p.id DESC",
+            PhotoSort.Oldest => $"{Taken}, p.id",
+            PhotoSort.Added => $"p.added_at DESC, {Taken} DESC, p.id DESC",
+            _ => $"{Taken} DESC, p.id DESC",
         };
         lock (_gate)
         {
             // Con min() SQLite prende le altre colonne dalla stessa riga: la copia mostrata è la prima già scaricata.
             // Le copie si contano tutte, anche quelle fuori dalla cartella che si sta guardando.
             var photos = Query($"""
-                SELECT p.id, f.folder_id, f.path, p.fingerprint, f.taken_at,
+                SELECT p.id, f.folder_id, f.path, p.fingerprint, {Taken},
                     {Wide}, {Tall}, p.favorite, f.cloud_only,
                     (SELECT count(*) FROM files f WHERE f.photo_id=p.id AND {Live}), p.rotation, p.edit,
                     min(f.cloud_only * 1000000000000 + f.id)
@@ -85,7 +88,7 @@ public sealed partial class LibraryDatabase
     private static readonly StringComparer NameOrder = StringComparer.Create(CultureInfo.GetCultureInfo("it-IT"), CompareOptions.NumericOrdering | CompareOptions.IgnoreCase);
 
     private static string Mentions(string word) => $"""
-        (holds(f.path, {word}) OR holds(f.camera_make, {word}) OR holds(f.camera_model, {word})
+        (holds(f.path, {word}) OR holds(p.description, {word}) OR holds(p.author, {word}) OR holds(f.camera_make, {word}) OR holds(f.camera_model, {word})
          OR p.id IN (SELECT photo_id FROM album_photos JOIN albums a ON a.id=album_id WHERE holds(a.name, {word}))
          OR p.id IN (SELECT photo_id FROM photo_tags JOIN tags t ON t.id=tag_id LEFT JOIN categories c ON c.id=t.category_id
                      WHERE holds(t.name, {word}) OR holds(c.name, {word})))
@@ -96,14 +99,14 @@ public sealed partial class LibraryDatabase
         if (date.Year is not { } year)
         {
             // Le date sono salvate in unità da 100 nanosecondi dall'anno 1: 621355968000000000 è il 1970.
-            const string unix = "(f.taken_at - 621355968000000000) / 10000000, 'unixepoch'";
+            const string unix = $"({Taken} - 621355968000000000) / 10000000, 'unixepoch'";
             if (date.Month is { } m) and($"CAST(strftime('%m', {unix}) AS INTEGER)=$month", [("$month", m)]);
             if (date.Day is { } d) and($"CAST(strftime('%d', {unix}) AS INTEGER)=$day", [("$day", d)]);
             return;
         }
         var from = new DateTime(year, date.Month ?? 1, date.Day ?? 1);
         var to = date.Day is not null ? from.AddDays(1) : date.Month is not null ? from.AddMonths(1) : from.AddYears(1);
-        var range = "f.taken_at >= $from AND f.taken_at < $to";
+        var range = $"{Taken} >= $from AND {Taken} < $to";
         // Un anno da solo può essere anche parte di un nome, come "Vacanze 2025".
         if (date.Month is null) and($"(({range}) OR {Mentions("$year")})", [("$from", from.Ticks), ("$to", to.Ticks), ("$year", $"{year}")]);
         else and(range, [("$from", from.Ticks), ("$to", to.Ticks)]);
@@ -174,6 +177,20 @@ public sealed partial class LibraryDatabase
     public void SetEdit(long id, PhotoEdit edit, int rotation) =>
         Do("UPDATE photos SET edit=$e, rotation=$r WHERE id=$id", ("$e", edit.ToJson()), ("$r", (rotation % 360 + 360) % 360), ("$id", id));
 
+    /// <summary>I dati cambiati in LUMEN. Quelli assenti sono come nel file.</summary>
+    public FileDetails Details(long id)
+    {
+        lock (_gate)
+            return Query("SELECT taken_at, latitude, longitude, description, author FROM photos WHERE id=$id", r => new FileDetails(
+                r.IsDBNull(0) ? null : new DateTime(r.GetInt64(0)), r.IsDBNull(1) ? null : r.GetDouble(1), r.IsDBNull(2) ? null : r.GetDouble(2),
+                r.IsDBNull(3) ? null : r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4)), ("$id", id)).FirstOrDefault() ?? new();
+    }
+
+    /// <summary>Cambia i dati di una foto solo in LUMEN: il file resta com'è.</summary>
+    public void SetDetails(long id, FileDetails details) =>
+        Do("UPDATE photos SET taken_at=$t, latitude=$a, longitude=$o, description=$d, author=$w WHERE id=$id",
+            ("$t", details.TakenAt?.Ticks), ("$a", details.Latitude), ("$o", details.Longitude), ("$d", details.Description), ("$w", details.Author), ("$id", id));
+
     public IReadOnlyList<Album> Albums()
     {
         lock (_gate)
@@ -182,7 +199,7 @@ public sealed partial class LibraryDatabase
                 SELECT a.id, a.name, (SELECT count(*) FROM album_photos ap WHERE ap.album_id=a.id
                     AND EXISTS (SELECT 1 FROM files f WHERE f.photo_id=ap.photo_id AND {Live})),
                     (SELECT p.rotation || ' ' || p.fingerprint || ' ' || coalesce(p.edit, '') FROM album_photos ap JOIN photos p ON p.id=ap.photo_id JOIN files f ON f.photo_id=p.id
-                     WHERE ap.album_id=a.id AND p.fingerprint IS NOT NULL AND {Live} ORDER BY f.taken_at DESC, p.id DESC LIMIT 1), a.rules
+                     WHERE ap.album_id=a.id AND p.fingerprint IS NOT NULL AND {Live} ORDER BY {Taken} DESC, p.id DESC LIMIT 1), a.rules
                 FROM albums a ORDER BY a.name COLLATE NOCASE, a.id
                 """, r =>
                 {
@@ -200,7 +217,7 @@ public sealed partial class LibraryDatabase
         var (condition, args) = rules.Condition();
         // Con max() SQLite prende impronta e rotazione dalla riga più recente.
         return Query($"""
-            SELECT count(DISTINCT p.id), max(iif(p.fingerprint IS NULL, 0, f.taken_at)), p.fingerprint, p.rotation, p.edit
+            SELECT count(DISTINCT p.id), max(iif(p.fingerprint IS NULL, 0, {Taken})), p.fingerprint, p.rotation, p.edit
             FROM files f JOIN photos p ON p.id=f.photo_id WHERE {Live} AND ({condition})
             """, r => album with { Count = r.GetInt32(0), Cover = Picture(r, 2, 4), CoverRotation = r.IsDBNull(3) ? 0 : r.GetInt32(3) }, [.. args])[0];
     }

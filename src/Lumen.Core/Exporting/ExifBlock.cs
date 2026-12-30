@@ -9,7 +9,17 @@ namespace Lumen.Core.Exporting;
 public sealed record PhotoDetails(
     DateTime? TakenAt = null, string? Make = null, string? Model = null, string? Lens = null,
     double? FocalLength = null, double? Aperture = null, double? Exposure = null, int? Iso = null,
-    double? Latitude = null, double? Longitude = null, string? Description = null, string? Author = null);
+    double? Latitude = null, double? Longitude = null, string? Description = null, string? Author = null)
+{
+    /// <summary>I dati del file con sopra quelli cambiati in LUMEN. Un testo vuoto toglie quello del file.</summary>
+    public PhotoDetails With(Writing.FileDetails changed) => this with
+    {
+        TakenAt = changed.TakenAt ?? TakenAt,
+        Latitude = changed.Latitude ?? Latitude, Longitude = changed.Latitude is null ? Longitude : changed.Longitude,
+        Description = changed.Description is { } d ? (d.Length == 0 ? null : d) : Description,
+        Author = changed.Author is { } a ? (a.Length == 0 ? null : a) : Author,
+    };
+}
 
 /// <summary>Una voce di una tabella TIFF, la stessa struttura usata dai dati EXIF.</summary>
 internal sealed record TiffField(ushort Tag, ushort Type, int Count, byte[] Value)

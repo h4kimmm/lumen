@@ -221,6 +221,29 @@ function Interagisci($p) {
   Passo 'confronta' { Tasti 'c'; Start-Sleep 2; $null = Trova $finestra 'Esci dal confronto (Esc)' }
   Passo 'confronta-vicino' { Punta 400 400; [Prova.Mouse]::mouse_event(0x800, 0, 0, 120 * 6, [IntPtr]::Zero); Start-Sleep 1; Tasti '{RIGHT}'; Start-Sleep 1 }
   Passo 'fine-confronto' { Tasti '{ESC}'; $null = Trova $finestra 'Torna alle foto (Esc)'; Tasti '{ESC}'; $null = Trova $finestra 'Griglia delle foto' }
+  function Testo($nome, $testo) { (Trova $finestra $nome).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($testo); Start-Sleep -Milliseconds 500 }
+  Passo 'dati' {
+    (Trova $finestra 'Griglia delle foto').SetFocus(); Tasti '{HOME}'; Premi 'Mostra informazioni'; Premi 'Modifica dati'
+    Testo 'Luogo (latitudine, longitudine)' 'Milano'; $null = Trova $finestra 'Non sembrano coordinate. Un esempio: 45.4642, 9.1900'
+    Testo 'Luogo (latitudine, longitudine)' '45,4642 9,1900'; Testo 'Descrizione' 'Tramonto dal molo'; Testo 'Autore' 'Prova Autore'
+  }
+  Passo 'dati-salvati' {
+    Premi 'Salva'; foreach ($t in '45.4642, 9.19', 'Tramonto dal molo', 'Prova Autore') { $null = Trova $finestra $t }
+    if (Compare-Object $prima (Impronte)) { throw 'il file è cambiato senza comando' }
+  }
+  Passo 'scrivi' { Premi 'Scrivi nel file'; $null = Trova $finestra 'Scrivi' }
+  Passo 'scritto' {
+    Premi 'Scrivi'; Start-Sleep 3; $null = Trova $finestra 'Dati scritti nel file'
+    $nuovi = @(Compare-Object $prima (Impronte) | Where-Object SideIndicator -eq '=>'); if ($nuovi.Count -ne 1) { throw "file cambiati: $($nuovi.Count)" }
+    $script:scritto = $nuovi[0].InputObject -replace ' [0-9A-F]{64}$', ''
+    $copia = Get-ChildItem "$env:LUMEN_DATA\Originali" -Recurse -File | Get-FileHash
+    if ($prima -notcontains "$scritto $($copia.Hash)") { throw 'la copia di sicurezza non è uguale all''originale' }
+    # Rilettura con il lettore di Windows, non con quello di LUMEN.
+    $flusso = [IO.File]::OpenRead($scritto); $dati = [Windows.Media.Imaging.BitmapFrame]::Create($flusso, 'None', 'OnLoad').Metadata
+    "SCRITTO $scritto, Windows legge: '$($dati.Title)', '$($dati.Author)', latitudine $($dati.GetQuery('System.GPS.Latitude'))"; $flusso.Dispose()
+    if ($dati.Title -ne 'Tramonto dal molo' -or "$($dati.Author)" -ne 'Prova Autore') { throw 'Windows non rilegge i dati' }
+  }
+  Passo 'dopo-la-scrittura' { Tasti '{ENTER}'; Start-Sleep 4; $null = Trova $finestra 'Tramonto dal molo'; $null = Trova $finestra 'Griglia delle foto' }
 }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $foto = Join-Path $env:RUNNER_TEMP 'foto'; New-Item -ItemType Directory -Force "$foto\mare" | Out-Null
@@ -238,7 +261,8 @@ $misure = @(@(1600,1200), @(1200,1600), @(1600,900), @(1200,1200))
 }
 # Una copia identica: deve contare come una foto sola.
 Copy-Item "$foto\mare\foto6.jpg" "$foto\foto6 (2).jpg"
-$prima = Get-ChildItem $foto -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Path) $($_.Hash)" }
+function Impronte { Get-ChildItem $foto -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Path) $($_.Hash)" } }
+$prima = Impronte
 foreach ($tema in 'chiaro', 'scuro') {
   $luce = if ($tema -eq 'chiaro') { 1 } else { 0 }
   Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' AppsUseLightTheme $luce -Type DWord -Force
@@ -257,7 +281,7 @@ foreach ($tema in 'chiaro', 'scuro') {
   $null = $p.CloseMainWindow(); if (-not $p.WaitForExit(8000)) { $p.Kill() }
   if (Test-Path $log) { Get-Content $log; throw 'LUMEN ha registrato errori' }
 }
-$dopo = Get-ChildItem $foto -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Path) $($_.Hash)" }
-if (Compare-Object $prima $dopo) { throw 'Gli originali sono cambiati' }
+# Cambia solo il file per cui si è scelto "Scrivi nel file".
+if (Compare-Object $prima (Impronte) | Where-Object { -not $scritto -or -not $_.InputObject.StartsWith("$scritto ") }) { throw 'Gli originali sono cambiati' }
 'Originali intatti'
 if ($errori.Count) { throw ($errori -join '; ') }

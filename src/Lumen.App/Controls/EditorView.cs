@@ -200,6 +200,8 @@ public sealed partial class EditorView : UserControl
         var value = new TextBlock { Style = Styled("QuietText"), HorizontalAlignment = HorizontalAlignment.Right };
         var slider = new Slider { Minimum = min, Maximum = max, StepFrequency = step, SmallChange = step, LargeChange = step * 10, IsThumbToolTipEnabled = false };
         AutomationProperties.SetName(slider, Texts.Get(key));
+        // Da -100 a 100 il punto di partenza è al centro: un tratto blu fin lì sembrerebbe un valore già scelto.
+        if (min < 0) foreach (var state in new[] { "", "PointerOver", "Pressed" }) slider.Resources["SliderTrackValueFill" + state] = Application.Current.Resources["TickBrushDark"];
         slider.ValueChanged += (_, e) => { if (!_syncing) Apply(_history.Now with { Edit = set(_history.Now.Edit, e.NewValue) }, key); };
         // Ogni trascinamento è un passo; con la tastiera lo è tutto il tempo passato sullo stesso cursore.
         slider.PointerCaptureLost += (_, _) => _history.Pause();

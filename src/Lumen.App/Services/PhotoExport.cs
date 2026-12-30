@@ -5,7 +5,7 @@ namespace Lumen.App.Services;
 
 /// <param name="Name">Nome del file nuovo, senza estensione.</param>
 /// <param name="TakenAt">La data mostrata da LUMEN.</param>
-public sealed record ExportItem(string Path, string Name, PhotoEdit? Edit, int Rotation, DateTime TakenAt);
+public sealed record ExportItem(string Path, string Name, PhotoEdit? Edit, int Rotation, DateTime TakenAt, Lumen.Core.Writing.FileDetails Changed);
 
 /// <param name="MaxSide">Lato lungo in pixel, o null per la dimensione originale.</param>
 public sealed record ExportOptions(ExportFormat Format, int Quality, int? MaxSide, bool Details, string Folder);
@@ -30,7 +30,7 @@ public static class PhotoExport
                 if (options.Details)
                 {
                     using var original = new FileStream(item.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                    details = DetailsReader.Read(original, item.TakenAt);
+                    details = DetailsReader.Read(original, item.TakenAt).With(item.Changed);
                 }
                 var image = PhotoExporter.Encode(Renderer.Render(read.Pixels, item.Edit, item.Rotation, ct), options.Format, options.Quality, details);
                 ct.ThrowIfCancellationRequested();

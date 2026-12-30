@@ -101,5 +101,13 @@ internal static class Schema
         """,
         // Ritocchi: un elenco di valori, il file originale non viene toccato.
         "ALTER TABLE photos ADD COLUMN edit TEXT;",
+        // Dati cambiati in LUMEN. Null vuol dire: come nel file.
+        """
+        ALTER TABLE photos ADD COLUMN taken_at INTEGER;
+        ALTER TABLE photos ADD COLUMN latitude REAL;
+        ALTER TABLE photos ADD COLUMN longitude REAL;
+        ALTER TABLE photos ADD COLUMN description TEXT;
+        ALTER TABLE photos ADD COLUMN author TEXT;
+        """,
     ];
 }

@@ -70,7 +70,7 @@ public sealed class WritingTests : IDisposable
         Assert.Equal("a (2).jpg", Path.GetFileName(first));
         Assert.Equal(["neve"], Subjects(path));
         // Ciò che non si è chiesto di cambiare resta.
-        Assert.Equal("Hakim", DetailsReader.Read(File.OpenRead(path), null).Author);
+        Assert.Equal("Hakim", DetailsReader.Read(new MemoryStream(File.ReadAllBytes(path)), null).Author);
         Write(path, new(Tags: []));
         Assert.Empty(Subjects(path));
     }
@@ -97,13 +97,13 @@ public sealed class WritingTests : IDisposable
     {
         var block = CameraBlock();
         var path = Save(ExifBlock.Insert(Image(ExportFormat.Jpeg), ExportFormat.Jpeg, block, 64, 48), "a.jpg");
-        Assert.Equal(new DateTime(2019, 1, 2, 3, 4, 5), MetadataReader.Read(File.OpenRead(path), default).TakenAt);
+        Assert.Equal(new DateTime(2019, 1, 2, 3, 4, 5), MetadataReader.Read(new MemoryStream(File.ReadAllBytes(path)), default).TakenAt);
 
         Write(path, All);
 
         var patched = ExifPatch.Apply(block, All);
         Assert.Equal(block.AsSpan(8).ToArray(), patched.AsSpan(8, block.Length - 8).ToArray());
-        var read = MetadataReader.Read(File.OpenRead(path), default);
+        var read = MetadataReader.Read(new MemoryStream(File.ReadAllBytes(path)), default);
         Assert.Equal(("Canon", All.TakenAt), (read.CameraMake, read.TakenAt));
         Assert.Equal(6, Read(path).OfType<ExifIfd0Directory>().Single().GetInt32(ExifDirectoryBase.TagOrientation));
         // La voce della fotocamera punta ancora alla posizione 106 del blocco.
@@ -148,4 +148,30 @@ public sealed class WritingTests : IDisposable
         var path = Save(ExifBlock.Insert(Image(ExportFormat.Jpeg), ExportFormat.Jpeg, block, 64, 48), "a.jpg");
         Assert.Throws<InvalidDataException>(() => Write(path, All));
     }
+
+    [Theory]
+    [InlineData("38.7139, -9.1394", 38.7139, -9.1394)]
+    [InlineData("38,7139 -9,1394", 38.7139, -9.1394)]
+    [InlineData("38,7139; -9,1394", 38.7139, -9.1394)]
+    [InlineData(" 38.7139,-9.1394 ", 38.7139, -9.1394)]
+    [InlineData("45, 9", 45, 9)]
+    [InlineData("38°42'50.0\"N 9°08'22.0\"W", 38.713889, -9.139444)]
+    [InlineData("33°51′24″S, 151°12′55″E", -33.856667, 151.215278)]
+    [InlineData("38°42'50,0\"N 9°08'22,0\"O", 38.713889, -9.139444)]
+    public void Places_copied_from_a_map_are_understood(string text, double latitude, double longitude)
+    {
+        var place = Coordinates.Parse(text)!.Value;
+        Assert.Equal(latitude, place.Latitude, 5);
+        Assert.Equal(longitude, place.Longitude, 5);
+        Assert.Equal(place.Latitude, Coordinates.Parse(Coordinates.Format(place.Latitude, place.Longitude))!.Value.Latitude, 5);
+    }
+
+    [Theory]
+    [InlineData("Lisbona")]
+    [InlineData("")]
+    [InlineData("91, 10")]
+    [InlineData("0, 0")]
+    [InlineData("38.7139")]
+    [InlineData("9°08'22.0\"W 38°42'50.0\"N")]
+    public void Anything_else_is_not_a_place(string text) => Assert.Null(Coordinates.Parse(text));
 }

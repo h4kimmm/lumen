@@ -1,7 +1,9 @@
 using Lumen.App.Services;
 using Lumen.Core.Data;
+using Lumen.Core.Exporting;
 using Lumen.Core.Imaging;
 using Lumen.Core.Thumbnails;
+using Lumen.Core.Writing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -21,6 +23,7 @@ public sealed partial class InspectorView : UserControl
     private CancellationTokenSource? _loading;
     private PhotoItem? _photo;
     private string? _path;
+    private FileDetails _changed = new();
     private LibraryDatabase? _library;
     private readonly FlowPanel _tags = new();
     private readonly StackPanel _tagSection = new() { Spacing = 10 };
@@ -28,6 +31,9 @@ public sealed partial class InspectorView : UserControl
 
     /// <summary>Il pulsante + accanto ai tag, con l'elemento a cui agganciare il menu.</summary>
     public event Action<PhotoItem, FrameworkElement>? TagsRequested;
+    /// <summary>Cambiare i dati della foto, partendo da quelli che si vedono.</summary>
+    public event Action<PhotoItem, PhotoDetails>? EditRequested;
+    public event Action<PhotoItem>? WriteRequested;
 
     /// <summary>Accanto alla foto aperta l'anteprima sarebbe un doppione.</summary>
     public bool HasPreview { get; set; } = true;
@@ -55,13 +61,14 @@ public sealed partial class InspectorView : UserControl
 
     public async void Show(PhotoItem? photo, string? path, ThumbnailStore? thumbnails)
     {
-        if (photo == _photo && path == _path)
+        var changed = photo is { IsOutside: false } && _library is not null ? _library.Details(photo.Id) : new();
+        if (photo == _photo && path == _path && changed == _changed)
         {
             ShowTags();
             return;
         }
         var samePicture = photo?.Picture is not null && photo.Picture == _photo?.Picture && _preview.Image.Source is not null;
-        (_photo, _path) = (photo, path);
+        (_photo, _path, _changed) = (photo, path, changed);
         _loading?.Cancel();
         _loading?.Dispose();
         _loading = null;
@@ -85,6 +92,15 @@ public sealed partial class InspectorView : UserControl
         info.Add(Texts.Get("InfoFormat"), Texts.PhotoFormat(photo.RelativePath));
         if (photo.Width > 0) info.Add(Texts.Get("InfoResolution"), $"{photo.Width} × {photo.Height}");
         if (!photo.IsOutside) info.Add(Texts.Get("InfoTaken"), Texts.Moment(photo.TakenAt));
+        var texts = new StackPanel { Spacing = 6 };
+        info.Children.Add(texts);
+        var commands = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
+        var edit = new Button { Content = Texts.Get("ChangeDetails"), IsEnabled = false };
+        var write = new Button { Content = Texts.Get("WriteToFile"), IsEnabled = false };
+        ToolTipService.SetToolTip(write, Texts.Get("WriteHint"));
+        commands.Children.Add(edit);
+        commands.Children.Add(write);
+        if (!photo.IsOutside) info.Children.Add(commands);
         var shot = new InfoSection(Texts.Get("Shot")) { Visibility = Visibility.Collapsed };
         _sections.Children.Add(shot);
         if (!photo.IsOutside) _sections.Children.Add(_tagSection);
@@ -100,10 +116,24 @@ public sealed partial class InspectorView : UserControl
             // La dimensione si legge dal disco, che può essere lento o scollegato: il resto è già visibile.
             var size = await Task.Run(() => new FileInfo(path) is { Exists: true } file ? file.Length : (long?)null, ct);
             if (ct.IsCancellationRequested) return;
-            if (size is { } bytes) info.Add(Texts.Get("InfoSize"), Texts.FileSize(bytes));
+            if (size is { } bytes) info.Add(Texts.Get("InfoSize"), Texts.FileSize(bytes), before: texts);
             // Leggere una foto che sta solo nel cloud la scaricherebbe.
-            var details = photo.IsCloudOnly || size is null ? null : await Task.Run(() => { using var file = File.OpenRead(path); return ShotDetails.Read(file); }, ct);
+            var (details, inFile) = photo.IsCloudOnly || size is null ? (null, new PhotoDetails(photo.TakenAt)) : await Task.Run(() =>
+            {
+                using var file = File.OpenRead(path);
+                var shotDetails = ShotDetails.Read(file);
+                file.Position = 0;
+                return (shotDetails, DetailsReader.Read(file, photo.TakenAt));
+            }, ct);
             if (ct.IsCancellationRequested) return;
+            var shown = inFile.With(changed);
+            if (shown is { Latitude: { } latitude, Longitude: { } longitude }) InfoSection.Row(texts, Texts.Get("PlaceShort"), Coordinates.Format(latitude, longitude));
+            if (shown.Author is { } author) InfoSection.Row(texts, Texts.Get("AuthorLabel"), author);
+            if (shown.Description is { } description) texts.Children.Add(new TextBlock { Text = description, Style = Styled("BodyText"), FontSize = 13, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Margin = new Thickness(0, 4, 0, 0) });
+            edit.Click += (_, _) => EditRequested?.Invoke(photo, shown);
+            write.Click += (_, _) => WriteRequested?.Invoke(photo);
+            edit.IsEnabled = true;
+            write.IsEnabled = size is not null && !photo.IsCloudOnly;
             if (details is { IsEmpty: false })
             {
                 if (details.Camera is { } camera) shot.Add(Texts.Get("Camera"), camera);
@@ -157,7 +187,9 @@ public sealed partial class InspectorView : UserControl
             Children.Add(line);
         }
 
-        public void Add(string label, string value)
+        public void Add(string label, string value, UIElement? before = null) => Row(this, label, value, before is null ? null : Children.IndexOf(before));
+
+        public static void Row(Panel to, string label, string value, int? at = null)
         {
             var row = new Grid { ColumnSpacing = 12, ColumnDefinitions = { new() { Width = GridLength.Auto }, new() } };
             row.Children.Add(new TextBlock { Text = label, Style = Styled("QuietText") });
@@ -165,7 +197,7 @@ public sealed partial class InspectorView : UserControl
             ToolTipService.SetToolTip(text, value);
             Grid.SetColumn(text, 1);
             row.Children.Add(text);
-            Children.Add(row);
+            to.Children.Insert(at ?? to.Children.Count, row);
         }
     }
 }

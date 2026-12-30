@@ -61,7 +61,7 @@ public sealed record AlbumRules(bool All, IReadOnlyList<AlbumRule> Rules)
             case RuleKind.Date when Range(rule.Value) is var (from, to):
                 args.Add((name, from.Ticks));
                 args.Add((name + "t", to.Ticks));
-                return $"f.taken_at >= {name} AND f.taken_at < {name}t";
+                return $"{LibraryDatabase.Taken} >= {name} AND {LibraryDatabase.Taken} < {name}t";
             default: return "0";
         }
     }

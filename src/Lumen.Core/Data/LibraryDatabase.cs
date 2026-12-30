@@ -238,7 +238,9 @@ public sealed partial class LibraryDatabase : IDisposable
                 favorite=max(favorite, (SELECT favorite FROM photos WHERE id=$from)),
                 added_at=min(added_at, (SELECT added_at FROM photos WHERE id=$from)),
                 rotation=iif(rotation=0 AND edit IS NULL, (SELECT rotation FROM photos WHERE id=$from), rotation),
-                edit=iif(rotation=0, coalesce(edit, (SELECT edit FROM photos WHERE id=$from)), edit)
+                edit=iif(rotation=0, coalesce(edit, (SELECT edit FROM photos WHERE id=$from)), edit),
+                (taken_at, description, author, latitude, longitude) = (SELECT coalesce(photos.taken_at, o.taken_at), coalesce(photos.description, o.description), coalesce(photos.author, o.author),
+                    iif(photos.latitude IS NULL, o.latitude, photos.latitude), iif(photos.latitude IS NULL, o.longitude, photos.longitude) FROM photos o WHERE o.id=$from)
             WHERE id=$to;
             INSERT OR IGNORE INTO album_photos(album_id, photo_id) SELECT album_id, $to FROM album_photos WHERE photo_id=$from;
             INSERT OR IGNORE INTO photo_tags(tag_id, photo_id) SELECT tag_id, $to FROM photo_tags WHERE photo_id=$from;

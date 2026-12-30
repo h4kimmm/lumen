@@ -1,6 +1,7 @@
 using Lumen.App.Controls;
 using Lumen.App.Services;
 using Lumen.Core.Data;
+using Lumen.Core.Writing;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Windows.Storage.Pickers;
 
@@ -89,9 +90,53 @@ public sealed partial class MainWindow
         LetClicksThrough();
     }
 
+    private void PrepareDetails(InspectorView panel)
+    {
+        panel.EditRequested += (photo, shown) => Run(async () =>
+        {
+            if (await new DetailsDialog(Root.XamlRoot, shown, _library!.Data.Details(photo.Id)).AskAsync() is { } details) _library.Data.SetDetails(photo.Id, details);
+        });
+        panel.WriteRequested += photo => Run(() => WriteToFileAsync(photo));
+    }
+
+    /// <summary>L'unico comando che cambia gli originali: dice cosa scrive, dove, e tiene una copia.</summary>
+    private async Task WriteToFileAsync(PhotoItem photo)
+    {
+        var details = _library!.Data.Details(photo.Id);
+        var tags = _library.Data.TagNames(photo.Id);
+        if (tags.Count > 0) details = details with { Tags = tags };
+        var files = _library.Data.Copies(photo.Id).Select(f => f.FullPath).ToList();
+        if (files.Any(f => !FileWriter.CanWrite(f))) { await TellAsync(Texts.Get("CannotWriteTitle"), Texts.Get("CannotWriteBody")); return; }
+        if (details.IsEmpty) { await TellAsync(Texts.Get("NothingToWriteTitle"), Texts.Get("NothingToWriteBody")); return; }
+
+        var lines = new List<string>();
+        if (details.TakenAt is { } taken) lines.Add($"{Texts.Get("DateLabel")}: {Texts.Moment(taken)}");
+        if (details is { Latitude: { } latitude, Longitude: { } longitude }) lines.Add($"{Texts.Get("PlaceShort")}: {Coordinates.Format(latitude, longitude)}");
+        if (details.Description is { } description) lines.Add($"{Texts.Get("DescriptionLabel")}: {(description.Length == 0 ? Texts.Get("Removed") : description)}");
+        if (details.Author is { } author) lines.Add($"{Texts.Get("AuthorLabel")}: {(author.Length == 0 ? Texts.Get("Removed") : author)}");
+        if (details.Tags is not null) lines.Add($"{Texts.Get("Tags")}: {string.Join(", ", tags)}");
+        var title = files.Count == 1 ? Texts.Format("WriteTitle", Path.GetFileName(files[0])) : Texts.Format("WriteCopiesTitle", Texts.Number(files.Count));
+        if (!await ConfirmAsync(title, string.Join("\n", lines) + "\n\n" + Texts.Get("WriteBody"), Texts.Get("Write"))) return;
+
+        var failed = await Task.Run(() =>
+        {
+            var left = new List<string>();
+            foreach (var file in files)
+            {
+                try { FileWriter.Write(file, details, AppPaths.Originals, DateTime.Now); }
+                // L'originale è rimasto com'era: si dice quale e si prosegue con le altre copie.
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { left.Add(Path.GetFileName(file)); }
+            }
+            return left;
+        });
+        _library.RequestScan();
+        if (failed.Count > 0) await TellAsync(Texts.Get("NotWrittenTitle"), Texts.Format("NotWrittenBody", string.Join(", ", failed)));
+        else await TellAsync(Texts.Get("WrittenTitle"), Texts.Format("WrittenBody", AppPaths.Originals));
+    }
+
     private async Task ExportAsync(IReadOnlyList<PhotoItem> photos)
     {
-        var items = photos.Select(p => new ExportItem(PathOf(p), Path.GetFileNameWithoutExtension(p.RelativePath), p.Edit, p.Rotation, p.TakenAt)).ToList();
+        var items = photos.Select(p => new ExportItem(PathOf(p), Path.GetFileNameWithoutExtension(p.RelativePath), p.Edit, p.Rotation, p.TakenAt, _library!.Data.Details(p.Id))).ToList();
         await new ExportDialog(Root.XamlRoot, _settings, items, async () =>
             (await new FolderPicker(AppWindow.Id) { SuggestedStartLocation = PickerLocationId.PicturesLibrary }.PickSingleFolderAsync())?.Path).ShowAsync();
     }

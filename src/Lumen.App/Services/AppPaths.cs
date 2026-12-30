@@ -9,6 +9,8 @@ public static class AppPaths
 
     public static string Database => Path.Combine(Root, "lumen.db");
     public static string Backups => Path.Combine(Root, "Backup");
+    /// <summary>Le copie fatte prima di scrivere in un originale.</summary>
+    public static string Originals => Path.Combine(Root, "Originali");
     public static string Thumbnails => Path.Combine(Root, "Anteprime");
     public static string LogFile => Path.Combine(Root, "lumen.log");
 }

@@ -86,6 +86,7 @@ public sealed partial class MainWindow : Window
             foreach (var panel in new[] { Inspector, Viewer.Info })
             {
                 panel.Connect(_library.Data);
+                PrepareDetails(panel);
                 panel.TagsRequested += (photo, at) => ShowTagMenu(photo, at);
             }
             // Per le prove automatiche, che non possono usare la finestra di scelta.

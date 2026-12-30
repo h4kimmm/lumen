@@ -72,6 +72,8 @@
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
+    <SolidColorBrush x:Key="TickBrushDark" Color="#6B7078" />
+
     <!-- Windows 10 non ha la variante Variable: il sistema passa al carattere successivo. -->
     <FontFamily x:Key="LumenFont">Segoe UI Variable, Segoe UI</FontFamily>
 

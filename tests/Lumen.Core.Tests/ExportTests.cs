@@ -76,6 +76,14 @@ public sealed class ExportTests : IDisposable
     }
 
     [Fact]
+    public void What_was_changed_in_lumen_wins_over_the_file()
+    {
+        Assert.Equal(Details, Details.With(new()));
+        var changed = Details.With(new(new DateTime(2000, 1, 2), 45, 9, "", "Pia"));
+        Assert.Equal(Details with { TakenAt = new DateTime(2000, 1, 2), Latitude = 45, Longitude = 9, Description = null, Author = "Pia" }, changed);
+    }
+
+    [Fact]
     public void Transparency_stays_in_png_and_webp_and_becomes_white_in_jpeg()
     {
         var photo = new Pixels(20, 20);
