@@ -81,8 +81,9 @@ public sealed partial class MainWindow : Window
 
         try
         {
-            _library = new LibraryService(DispatcherQueue);
+            _library = new LibraryService(DispatcherQueue, _settings.AnalysisPaused);
             _library.Changed += Refresh;
+            PrepareAnalysis();
             foreach (var panel in new[] { Inspector, Viewer.Info })
             {
                 panel.Connect(_library.Data);
@@ -143,10 +144,14 @@ public sealed partial class MainWindow : Window
                     continue;
                 }
                 if (destination.IsList && search.Length == 0) { await ShowListAsync(data); continue; }
-                var filter = search.Length > 0 ? new PhotoFilter(Search: SearchQuery.Parse(search, DateOnly.FromDateTime(DateTime.Now))) : destination.Filter;
                 var (also, sort) = (_also, _settings.Sort);
-                var photos = await _library.LoadAsync(filter with { Also = new(true, also), Sort = sort });
+                var filter = destination.Filter with { Also = new(true, also), Sort = sort };
+                var photos = search.Length > 0 ? await _library.FindAsync(new(Search: SearchQuery.Parse(search, DateOnly.FromDateTime(DateTime.Now)), Also: filter.Also, Sort: sort))
+                    : destination.Place == Place.Alike ? await _library.AlikeAsync(destination.Id, filter)
+                    : new PhotoList(await _library.LoadAsync(filter));
                 if (destination != _destination || search != _search || also != _also || sort != _settings.Sort) { _refreshAgain = true; continue; }
+                // La foto di partenza può essere stata eliminata.
+                if (destination.Place == Place.Alike && search.Length == 0 && also.Count == 0 && photos is not null && photos.Photos.All(p => p.Id != destination.Id)) { Go(new(Place.Photos)); continue; }
                 Show(photos, data);
             } while (_refreshAgain);
         }
@@ -179,7 +184,7 @@ public sealed partial class MainWindow : Window
             case Place.Tags: Tags.Show(data.Tags, data.Categories); break;
             case Place.Albums: Albums.Show(data.Albums, _library!.Thumbnails); break;
             case Place.Bin: Bin.Show(bin, _library!.Thumbnails); ShowBinActions(); break;
-            case Place.Settings: SettingsPage.Show(_settings); break;
+            case Place.Settings: SettingsPage.Show(_settings, _library!.Analysis); break;
         }
         ShowPage(count > 0 ? place : null);
         if (count > 0) Empty.Visibility = Visibility.Collapsed;
@@ -198,18 +203,20 @@ public sealed partial class MainWindow : Window
     /// <summary>La riga o la finestra da cui si arriva non c'è più: la tastiera passa alle foto.</summary>
     private bool _focusGallery;
 
-    private void Show(IReadOnlyList<PhotoItem> photos, SidebarData data)
+    /// <param name="found">Null se si chiedono foto simili a una che non si può leggere.</param>
+    private void Show(PhotoList? found, SidebarData data)
     {
+        var photos = found?.Photos ?? Array.Empty<PhotoItem>();
+        _found = found;
         ShowPage(null);
         GalleryActions.Visibility = Visibility.Visible;
-        Gallery.SetPhotos(photos, _library!.Thumbnails, PathOf, ByDate);
-        Timeline.Visibility = ByDate ? Visibility.Visible : Visibility.Collapsed;
+        Gallery.SetPhotos(photos, _library!.Thumbnails, PathOf, InDays);
+        Timeline.Visibility = InDays ? Visibility.Visible : Visibility.Collapsed;
         if (Viewer.IsOpen) Viewer.Update(photos);
         if (Compare.IsOpen) Compare.Update(photos);
         ShowInspector();
         PageTitle.Text = PageName(data);
-        Progress.IsActive = _library.IsScanning;
-        Status.Text = _library.IsScanning ? Texts.Get("Scanning") : "";
+        ShowStatus();
 
         if (photos.Count > 0)
         {
@@ -218,8 +225,9 @@ public sealed partial class MainWindow : Window
             if (_focusGallery) Gallery.Focus(FocusState.Programmatic);
         }
         else if (data.Roots.Count == 0) ShowEmpty(Texts.Get("EmptyTitle"), Texts.Get("EmptyBody"), canAdd: true);
+        else if (found is null) ShowEmpty(Texts.Get("AlikeFailedTitle"), Texts.Get("AlikeFailedBody"), canAdd: false);
         else if (_also.Count > 0) ShowEmpty(Texts.Get("NoFilteredTitle"), Texts.Get("NoFilteredBody"), canAdd: false);
-        else if (_search.Length > 0) ShowEmpty(Texts.Get("NoResultsTitle"), Texts.Get("NoResultsBody"), canAdd: false);
+        else if (_search.Length > 0) ShowEmpty(Texts.Get("NoResultsTitle"), Texts.Get(_library.Analysis.IsAvailable ? "NoResultsDescribed" : "NoResultsBody"), canAdd: false);
         else if (_destination.Place == Place.Favorites) ShowEmpty(Texts.Get("NoFavoritesTitle"), Texts.Get("NoFavoritesBody"), canAdd: false);
         else if (_destination.Place == Place.Album) ShowEmpty(Texts.Get("EmptyAlbumTitle"),
             Texts.Get(data.Albums.Any(a => a.Id == _destination.Id && a.Rules is not null) ? "EmptySmartAlbumBody" : "EmptyAlbumBody"), canAdd: false);
@@ -243,6 +251,7 @@ public sealed partial class MainWindow : Window
             case Place.Bin: return Texts.Get("Bin");
             case Place.Settings: return Texts.Get("Settings");
             case Place.Tag: return data.Tags.First(t => t.Id == _destination.Id).Name;
+            case Place.Alike: return Texts.Format("AlikeTitle", _destination.Name);
             case Place.Folder:
                 var path = Path.Combine(_folders[_destination.Id], _destination.SubPath);
                 return Path.GetFileName(path) is { Length: > 0 } name ? name : path;
@@ -286,7 +295,7 @@ public sealed partial class MainWindow : Window
     private void ShowCount()
     {
         var (all, chosen) = (Gallery.Photos.Count, Gallery.Chosen.Count);
-        Count.Text = all == 0 ? "" : _also.Count > 0 ? Texts.Format("Filtered", Texts.Photos(all)) : Texts.Photos(all);
+        Count.Text = all == 0 ? "" : _found is { IsRanked: true } ? Recognized(_found) : _also.Count > 0 ? Texts.Format("Filtered", Texts.Photos(all)) : Texts.Photos(all);
         ChosenCount.Text = chosen == 0 ? "" : Texts.Chosen(chosen);
     }
 

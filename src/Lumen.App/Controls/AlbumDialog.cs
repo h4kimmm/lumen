@@ -13,7 +13,7 @@ namespace Lumen.App.Controls;
 public sealed class AlbumDialog
 {
     private const int PreviewCount = 6;
-    private static readonly RuleKind[] Kinds = { RuleKind.Tag, RuleKind.Date, RuleKind.Folder, RuleKind.Shape, RuleKind.Favorite, RuleKind.Format };
+    private static readonly RuleKind[] Kinds = { RuleKind.Tag, RuleKind.Date, RuleKind.Folder, RuleKind.Shape, RuleKind.Favorite, RuleKind.Color, RuleKind.Format };
 
     private readonly ContentDialog _dialog;
     private readonly TextBox _name = new() { MaxLength = 100, Header = Texts.Get("AlbumName") };
@@ -35,7 +35,7 @@ public sealed class AlbumDialog
     public AlbumDialog(XamlRoot root, LibraryService library, SidebarData data, IEnumerable<DateTime> dates, Album? album, bool handOnly)
     {
         (_library, _data) = (library, data);
-        _choices = Choices(data, dates);
+        _choices = Choices(data, dates, library.Analysis.IsAvailable);
         _dialog = new ContentDialog
         {
             XamlRoot = root, Title = Texts.Get(album is null ? "NewAlbum" : "EditAlbum"), DefaultButton = ContentDialogButton.Primary,
@@ -160,7 +160,7 @@ public sealed class AlbumDialog
         catch (Exception e) { Log.Write(e); }
     }
 
-    private static Dictionary<RuleKind, IReadOnlyList<Choice>> Choices(SidebarData data, IEnumerable<DateTime> dates)
+    private static Dictionary<RuleKind, IReadOnlyList<Choice>> Choices(SidebarData data, IEnumerable<DateTime> dates, bool colors)
     {
         var months = dates.Select(d => new DateOnly(d.Year, d.Month, 1)).Distinct().OrderDescending().ToList();
         var when = new List<Choice>();
@@ -177,6 +177,7 @@ public sealed class AlbumDialog
             [RuleKind.Date] = when,
             [RuleKind.Folder] = folders,
             [RuleKind.Shape] = new Choice[] { new(Texts.Get("Landscape"), "landscape"), new(Texts.Get("Portrait"), "portrait"), new(Texts.Get("Square"), "square") },
+            [RuleKind.Color] = colors ? Enum.GetNames<Lumen.Core.Vision.NamedColor>().Select(c => new Choice(Texts.Get("Color" + c), c)).ToList() : new List<Choice>(),
             [RuleKind.Format] = new Choice[] { new("JPEG", "jpeg"), new("PNG", "png"), new("WebP", "webp"), new("HEIC", "heic") },
         };
 

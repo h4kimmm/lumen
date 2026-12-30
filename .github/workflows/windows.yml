@@ -10,13 +10,16 @@ concurrency:
 jobs:
   test:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
+      - uses: ./.github/actions/modello
       - run: dotnet test Lumen.Tests.slnx -c Release
+        env:
+          LUMEN_MODELLO: ${{ github.workspace }}\modello
   build:
     runs-on: windows-latest
     timeout-minutes: 30
@@ -26,6 +29,13 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet publish src/Lumen.App -c Release -r win-x64 -p:Platform=x64 -o artifacts/app
+      - uses: ./.github/actions/modello
+      - name: Ricerca per contenuto
+        shell: pwsh
+        run: |
+          Copy-Item modello artifacts/app/Modello -Recurse
+          Get-ChildItem artifacts/app -Filter *onnx* | Format-Table Name, Length
+          if (-not (Test-Path artifacts/app/onnxruntime.dll)) { throw 'Manca onnxruntime.dll' }
       - name: Stili e testi presenti
         shell: pwsh
         run: |

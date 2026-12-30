@@ -1,5 +1,6 @@
 using Lumen.App.Services;
 using Lumen.Core.Data;
+using Lumen.Core.Vision;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -13,6 +14,9 @@ public sealed partial class MainWindow
     private IReadOnlyList<AlbumRule> _also = Array.Empty<AlbumRule>();
 
     private bool ByDate => _settings.Sort is PhotoSort.Newest or PhotoSort.Oldest;
+
+    /// <summary>I giorni non hanno senso quando le foto sono in ordine di somiglianza.</summary>
+    private bool InDays => ByDate && _found is not { IsRanked: true };
 
     private bool _showingView;
 
@@ -62,6 +66,7 @@ public sealed partial class MainWindow
         AddGroup(RuleKind.Shape, new[] { (Texts.Get("Landscape"), "landscape"), (Texts.Get("Portrait"), "portrait"), (Texts.Get("Square"), "square") });
         AddGroup(RuleKind.Format, new[] { ("JPEG", "jpeg"), ("PNG", "png"), ("WebP", "webp"), ("HEIC", "heic") });
         AddGroup(RuleKind.Tag, _library.Data.Tags().Select(t => (t.Name, t.Id.ToString(System.Globalization.CultureInfo.InvariantCulture))).ToArray());
+        if (_library.Analysis.IsAvailable) AddGroup(RuleKind.Color, Enum.GetNames<NamedColor>().Select(c => (Texts.Get("Color" + c), c)).ToArray());
         menu.Items.Add(new MenuFlyoutSeparator());
         var clear = new MenuFlyoutItem { Text = Texts.Get("ClearFilters"), IsEnabled = _also.Count > 0 };
         clear.Click += (_, _) => { SetFilter(Array.Empty<AlbumRule>()); Refresh(); };
@@ -80,6 +85,7 @@ public sealed partial class MainWindow
             {
                 var item = Option(null, kind.ToString(), current == value, () => Choose(kind, value));
                 item.Text = text;
+                if (kind == RuleKind.Color) item.Icon = Swatch(Enum.Parse<NamedColor>(value));
                 group.Items.Add(item);
             }
             menu.Items.Add(group);

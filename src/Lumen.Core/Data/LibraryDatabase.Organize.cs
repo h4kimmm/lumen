@@ -30,6 +30,7 @@ public sealed partial class LibraryDatabase
         var args = new List<(string, object?)>();
         void And(string condition, params (string, object?)[] values) { where.Append(" AND ").Append(condition); args.AddRange(values); }
 
+        if (filter.Among is { } among) And($"p.id IN ({string.Join(',', among)})");
         if (filter.Favorites) And("p.favorite=1");
         if (filter.AddedSince is { } since) And("p.added_at >= $since", ("$since", since.Ticks));
         if (filter.FolderId is { } folder) And("f.folder_id=$folder", ("$folder", folder));

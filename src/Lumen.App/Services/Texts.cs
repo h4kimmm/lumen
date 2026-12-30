@@ -37,5 +37,7 @@ public static class Texts
     public static string Number(int value) => value.ToString("N0", Italian);
     public static string Photos(int count) => count == 1 ? Get("PhotoCountOne") : Format("PhotoCountMany", Number(count));
 
+    public static string Analysed(PhotoAnalysis analysis) => Format(analysis.IsPaused ? "AnalysedPaused" : "Analysed", Number(analysis.Progress.Done), Number(analysis.Progress.Total));
+
     private static string Capital(string text) => char.ToUpper(text[0], Italian) + text[1..];
 }

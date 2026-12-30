@@ -13,7 +13,11 @@ public sealed partial class SettingsView : UserControl
     private static readonly ElementTheme[] Themes = [ElementTheme.Default, ElementTheme.Light, ElementTheme.Dark];
     private readonly StackPanel _page = new() { MaxWidth = 620, HorizontalAlignment = HorizontalAlignment.Left, Spacing = 32, Padding = new Thickness(0, 6, 0, 32) };
     private readonly RadioButtons _theme = new();
+    private readonly StackPanel _analysis;
+    private readonly TextBlock _analysed = new() { Style = Styled("BodyText"), TextWrapping = TextWrapping.Wrap };
+    private readonly Button _pause = new();
     private Settings? _settings;
+    private PhotoAnalysis? _photos;
 
     public event Action? ThemeChanged;
 
@@ -34,6 +38,15 @@ public sealed partial class SettingsView : UserControl
         };
         Section("Theme", _theme);
 
+        _pause.Click += (_, _) =>
+        {
+            if (_settings is null || _photos is null) return;
+            _settings.AnalysisPaused = _photos.IsPaused = !_photos.IsPaused;
+            _settings.Save();
+            ShowAnalysis();
+        };
+        _analysis = Section("VisualSearch", Text("VisualSearchBody"), _analysed, _pause);
+
         var open = new Button { Content = Texts.Get("OpenDataFolder") };
         open.Click += (_, _) => Explorer.Open(AppPaths.Root);
         Section("Data", Text("DataBody"), open);
@@ -43,13 +56,25 @@ public sealed partial class SettingsView : UserControl
             new HyperlinkButton { Content = Texts.Get("SourceCode"), NavigateUri = new Uri("https://github.com/h4kimmm/lumen"), Padding = new Thickness(0, 4, 0, 4) });
     }
 
-    public void Show(Settings settings)
+    public void Show(Settings settings, PhotoAnalysis analysis)
     {
-        _settings = settings;
+        (_settings, _photos) = (settings, analysis);
+        ShowAnalysis();
         _theme.SelectedIndex = Array.IndexOf(Themes, settings.Theme);
     }
 
-    private void Section(string title, params UIElement[] content)
+    /// <summary>Aggiorna il conteggio mentre le foto vengono analizzate.</summary>
+    public void ShowAnalysis()
+    {
+        if (_photos is not { } photos) return;
+        var done = photos.Progress.IsComplete;
+        _analysis.Visibility = photos.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
+        _analysed.Text = done ? Texts.Get("AnalysisDone") : Texts.Analysed(photos);
+        _pause.Content = Texts.Get(photos.IsPaused ? "ResumeAnalysis" : "PauseAnalysis");
+        _pause.Visibility = done && !photos.IsPaused ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private StackPanel Section(string title, params UIElement[] content)
     {
         var section = new StackPanel { Spacing = 10 };
         var heading = new TextBlock { Text = Texts.Get(title), Style = Styled("DayText"), FontSize = 16 };
@@ -57,6 +82,7 @@ public sealed partial class SettingsView : UserControl
         section.Children.Add(heading);
         foreach (var element in content) section.Children.Add(element);
         _page.Children.Add(section);
+        return section;
     }
 
     private static TextBlock Text(string key) => new() { Text = Texts.Get(key), Style = Styled("QuietText"), FontSize = 14, TextWrapping = TextWrapping.Wrap };

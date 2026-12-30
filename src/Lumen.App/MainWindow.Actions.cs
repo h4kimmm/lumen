@@ -50,6 +50,7 @@ public sealed partial class MainWindow
         menu.Items.Add(favorite);
         menu.Items.Add(Item("Rotate", () => { Rotate(photos); return Task.CompletedTask; }));
         if (photos.Count == 1) menu.Items.Add(Item("Edit", () => { Edit(photos[0]); return Task.CompletedTask; }));
+        if (photos.Count == 1 && _library.Analysis.IsAvailable) menu.Items.Add(Item("FindAlike", () => { ShowAlike(photos[0]); return Task.CompletedTask; }));
         if (photos.Count > 1) menu.Items.Add(Item("Compare", () => { CompareWith(photos, 0, 1); return Task.CompletedTask; }));
 
         var albums = new MenuFlyoutSubItem { Text = Texts.Get("AddToAlbum") };

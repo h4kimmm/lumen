@@ -25,6 +25,14 @@ public sealed partial class MainWindow
         // Sulla barra del titolo il mouse lo segue Windows, non la foto.
         _titleBarPointer = InputNonClientPointerSource.GetForWindowId(AppWindow.Id);
         _titleBarPointer.PointerMoved += (_, _) => Viewer.Wake();
+        Viewer.AlikeRequested += photo =>
+        {
+            if (IsFullScreen) SetFullScreen(false);
+            Viewer.Close();
+            ApplyTheme();
+            LetClicksThrough();
+            ShowAlike(photo);
+        };
         Viewer.FullScreenRequested += () => SetFullScreen(!IsFullScreen);
         Viewer.CloseRequested += () =>
         {

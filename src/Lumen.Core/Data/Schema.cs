@@ -109,5 +109,16 @@ internal static class Schema
         ALTER TABLE photos ADD COLUMN description TEXT;
         ALTER TABLE photos ADD COLUMN author TEXT;
         """,
+        // Ciò che il PC ha visto in una foto. Impronta, ritocco e giri dicono di quale versione della foto si parla.
+        """
+        CREATE TABLE insights (
+            photo_id INTEGER PRIMARY KEY REFERENCES photos(id) ON DELETE CASCADE,
+            model INTEGER NOT NULL,
+            fingerprint TEXT NOT NULL,
+            edit TEXT,
+            rotation INTEGER NOT NULL,
+            vector BLOB,
+            colors INTEGER NOT NULL);
+        """,
     ];
 }

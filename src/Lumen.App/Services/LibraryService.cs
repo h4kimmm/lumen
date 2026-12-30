@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Lumen.Core.Data;
 using Lumen.Core.Scanning;
+using Lumen.Core.Search;
 using Lumen.Core.Thumbnails;
 using Microsoft.UI.Dispatching;
 
@@ -27,13 +28,15 @@ public sealed class LibraryService : IDisposable
     public event Action? Changed;
 
     public ThumbnailStore Thumbnails { get; } = new(AppPaths.Thumbnails, new WicImageDecoder(), Math.Clamp(Environment.ProcessorCount / 2, 2, 6));
+    public PhotoAnalysis Analysis { get; }
     public bool IsScanning { get; private set; }
     public IReadOnlySet<long> OfflineFolders { get; private set; } = new HashSet<long>();
 
-    public LibraryService(DispatcherQueue ui)
+    public LibraryService(DispatcherQueue ui, bool analysisPaused)
     {
         _ui = ui;
         _db = LibraryDatabase.Open(AppPaths.Database);
+        Analysis = new(_db, Thumbnails, () => OfflineFolders, ui, analysisPaused);
         _loop = Task.Run(LoopAsync);
         RequestScan();
     }
@@ -43,6 +46,10 @@ public sealed class LibraryService : IDisposable
 
     public IReadOnlyList<LibraryFolder> Folders() => _db.Folders();
     public Task<IReadOnlyList<PhotoItem>> LoadAsync(PhotoFilter filter) => Task.Run(() => _db.Photos(filter));
+    /// <summary>Le foto trovate da una ricerca, per parole e per contenuto.</summary>
+    public Task<PhotoList> FindAsync(PhotoFilter filter) => Task.Run(() => Analysis.Find(filter));
+    /// <returns>Null se la foto non si può leggere.</returns>
+    public Task<PhotoList?> AlikeAsync(long photo, PhotoFilter filter) => Task.Run(() => Analysis.Alike(photo, filter));
     public Task<SidebarData> LoadSidebarAsync() => Task.Run(() =>
     {
         var roots = _db.Folders();
@@ -108,6 +115,7 @@ public sealed class LibraryService : IDisposable
                 Log.Write(e);
             }
             IsScanning = false;
+            Analysis.Wake();
             Notify();
         }
     }
@@ -167,6 +175,7 @@ public sealed class LibraryService : IDisposable
         _closing.Cancel();
         try { _loop.Wait(TimeSpan.FromSeconds(3)); } catch (AggregateException) { }
         foreach (var watcher in _watchers.Values) watcher.Dispose();
+        Analysis.Dispose();
         _db.Dispose();
     }
 }

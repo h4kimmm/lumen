@@ -6,7 +6,11 @@
   <ItemGroup>
     <PackageReference Include="MetadataExtractor" Version="2.10.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="Microsoft.ML.Tokenizers" Version="2.0.0" />
+    <!-- Solo la parte .NET. Il motore vero nell'app è quello di Windows App SDK, che non richiede di installare le librerie di Visual C++. -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" Version="1.28.0" />
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
   </ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Vision/riferimento.bin" LogicalName="riferimento.bin" /></ItemGroup>
   <ItemGroup><InternalsVisibleTo Include="Lumen.Core.Tests" /></ItemGroup>
 </Project>

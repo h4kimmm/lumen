@@ -48,11 +48,12 @@ public sealed record Tag(long Id, string Name, int Color, long? CategoryId, int 
 /// <summary>Quali foto mostrare. Le condizioni si sommano.</summary>
 /// <param name="SubPath">Sottocartella di <paramref name="FolderId"/>; comprende quelle al suo interno.</param>
 /// <param name="Also">Le condizioni del pulsante Filtra, in più rispetto a ciò che si sta guardando.</param>
+/// <param name="Among">Solo queste foto.</param>
 /// <param name="AddedSince">Aggiunte alla libreria da questo momento, in ora universale.</param>
 public sealed record PhotoFilter(
     bool Favorites = false, DateTime? AddedSince = null, long? FolderId = null, string? SubPath = null,
     long? AlbumId = null, long? TagId = null, long? CategoryId = null, SearchQuery? Search = null, AlbumRules? Rules = null,
-    AlbumRules? Also = null, PhotoSort Sort = PhotoSort.Newest);
+    AlbumRules? Also = null, PhotoSort Sort = PhotoSort.Newest, IReadOnlyList<long>? Among = null);
 
 public enum PhotoSort { Newest, Oldest, Name, Added }
 

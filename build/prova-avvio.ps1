@@ -28,6 +28,11 @@ function Trova($radice, $nome) {
   foreach ($volta in 1..5) { $e = $radice.FindFirst('Descendants', $c); if ($e) { return $e }; Start-Sleep -Milliseconds 400 }
   throw "L'Assistente vocale non trova: $nome"
 }
+# Il numero di foto sotto il titolo della pagina.
+function Conta {
+  $c = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, 'Count')
+  $finestra.FindFirst('Descendants', $c).Current.Name
+}
 function Tasti($tasti) { [Windows.Forms.SendKeys]::SendWait($tasti); Start-Sleep 1 }
 # Ogni passo si prova anche se il precedente fallisce: un solo giro mostra tutti i problemi.
 $errori = [Collections.Generic.List[string]]::new()
@@ -83,7 +88,7 @@ function Interagisci($p) {
     (Trova $finestra 'Foto, 60 foto').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 2
     $g = (Trova $finestra 'Griglia delle foto').Current.BoundingRectangle; Punta ($g.X + 80) ($g.Y + 200)
     [Prova.Mouse]::mouse_event(8, 0, 0, 0, [IntPtr]::Zero); [Prova.Mouse]::mouse_event(16, 0, 0, 0, [IntPtr]::Zero); Start-Sleep 1
-    Tasti '{DOWN 3}'; Tasti '{RIGHT}'
+    Tasti '{DOWN 4}'; Tasti '{RIGHT}'
   }
   Passo 'album-con-foto' { Tasti '{ENTER}'; Start-Sleep 1; $null = Trova $finestra 'Prova, 1 foto' }
   Passo 'ricerca' {
@@ -91,9 +96,9 @@ function Interagisci($p) {
     $c = (Trova $finestra 'Cerca').Current.BoundingRectangle; Punta ($c.X + 60) ($c.Y + $c.Height / 2)
     [Prova.Mouse]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [Prova.Mouse]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep 1
     Tasti 'mare agosto 2026'; Start-Sleep 1
-    $null = Trova $finestra 'Risultati'; $null = Trova $finestra '7 foto'
+    $null = Trova $finestra 'Risultati'; $n = Conta; "Ricerca: $n"; if ($n -notmatch '^(7 foto$|\d+ foto, \d+ dal contenuto$)') { throw "trovate $n" }
   }
-  Passo 'ricerca-vuota' { Tasti '{ESC}'; Tasti '^k'; Tasti 'zzz'; $null = Trova $finestra 'Nessuna foto trovata'; Tasti '{ESC}' }
+  Passo 'ricerca-vuota' { Tasti '{ESC}'; Tasti '^k'; Tasti 'zzz9'; $null = Trova $finestra 'Nessuna foto trovata'; Tasti '{ESC}' }
   Passo 'visualizzatore' {
     (Trova $finestra 'Foto, 60 foto').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 2
     $g = (Trova $finestra 'Griglia delle foto').Current.BoundingRectangle; Punta ($g.X + 80) ($g.Y + 200)
@@ -282,6 +287,38 @@ function Interagisci($p) {
       if ($p.HasExited) { throw "chiusa al giro $giro" }
     }
     Start-Sleep 2; $null = Trova $finestra 'Foto, 63 foto'
+  }
+  # Foto vere, prese da Open Images: compaiono da sole nella libreria e si trovano per ciò che mostrano.
+  $vere = [ordered]@{ auto='89f74cc9cc598274'; leone='0a1a999ef52a93f2'; carlino='5a59f862b23f55f2'; corgi='78ff6bce63837be6'; margherite='563a28dd0a35fb9d'; orca='9c8d9c6829726e99'
+    falco='4cb9fa0ab70c535c'; pallavolo='10caf855fa87aeb7'; jet='7f49bf99c7ccb96e'; navetta='8ecb4ddc3cec0b73'; petali='186bf63918c8fdb8'; ibisco='b855a5821377c6f1' }
+  function Cerca($testo) { Tasti '^k'; Tasti '^a'; Tasti $testo; Start-Sleep 1; "Cerca '$testo': $(Conta)" }
+  # Le foto trovate, nell'ordine in cui si vedono, dal nome del file nel pannello.
+  function Prima($nomi) {
+    (Trova $finestra 'Griglia delle foto').SetFocus(); Tasti '{HOME}'; Start-Sleep 1
+    foreach ($nome in $nomi) { $c = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, "$nome-vera.jpg"); if ($finestra.FindFirst('Descendants', $c)) { "Prima: $nome"; return } }
+    throw "la prima non è: $nomi"
+  }
+  Passo 'foto-vere' {
+    foreach ($n in $vere.Keys) { Invoke-WebRequest "https://open-images-dataset.s3.amazonaws.com/validation/$($vere[$n]).jpg" -OutFile "$env:RUNNER_TEMP\$n-vera.jpg"; Move-Item "$env:RUNNER_TEMP\$n-vera.jpg" $foto }
+    $script:prima += Get-ChildItem $foto -Filter '*-vera.jpg' | Get-FileHash | ForEach-Object { "$($_.Path) $($_.Hash)" }
+    $inizio = Get-Date; Premi 'Impostazioni'
+    while (((Get-Date) - $inizio).TotalSeconds -lt 60) { try { $null = Trova $finestra 'Foto, 75 foto'; Start-Sleep 2; $null = Trova $finestra 'Tutte le foto sono analizzate.'; break } catch { } }
+    $null = Trova $finestra 'Tutte le foto sono analizzate.'; "Analizzate dopo $([int]((Get-Date) - $inizio).TotalSeconds) s"
+  }
+  Passo 'descrizione' { Cerca 'leone nella savana'; Prima 'leone' }
+  Passo 'descrizione-cane' { Cerca 'un cane sul prato'; Prima 'corgi', 'carlino' }
+  Passo 'descrizione-aereo' { Cerca 'aereo in volo'; Prima 'jet', 'navetta' }
+  Passo 'descrizione-auto' { Cerca 'macchina sportiva gialla'; Prima 'auto' }
+  Passo 'colore-scritto' { Cerca 'rosa'; Prima 'petali', 'ibisco' }
+  Passo 'simili' { Cerca 'fiore'; Prima 'petali', 'ibisco', 'margherite'; Tasti '{ENTER}'; Start-Sleep 2; Tasti 's'; Start-Sleep 2; "Simili: $(Conta)"; Prima 'petali', 'ibisco', 'margherite' }
+  Passo 'colore-filtro' { Premi 'Foto, 75 foto'; Premi 'Filtra'; Tasti '{DOWN 4}'; Tasti '{RIGHT}'; Scatta 'menu-colore'; Tasti '{DOWN 4}'; Tasti '{ENTER}'; Start-Sleep 1; "Verdi: $(Conta)"; $null = Trova $finestra 'Filtra, filtri attivi' }
+  Passo 'analisi-pausa' {
+    Premi 'Impostazioni'
+    foreach ($i in 1..40) { $b = [Drawing.Bitmap]::new(900, 600); $b.SetPixel($i, 1, [Drawing.Color]::Red); $b.Save("$env:RUNNER_TEMP\pausa$i.png"); $b.Dispose() }
+    Move-Item "$env:RUNNER_TEMP\pausa*.png" $foto
+    foreach ($volta in 1..60) { $c = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'Metti in pausa'); if ($finestra.FindFirst('Descendants', $c)) { break }; Start-Sleep -Milliseconds 200 }
+    Premi 'Metti in pausa'; Start-Sleep 1; $null = Trova $finestra 'Riprendi'; Scatta 'analisi-ferma'; Premi 'Riprendi'; Start-Sleep 12; $null = Trova $finestra 'Tutte le foto sono analizzate.'
+    Remove-Item "$foto\pausa*.png"; Start-Sleep 5; $null = Trova $finestra 'Foto, 75 foto'
   }
 }
 New-Item -ItemType Directory -Force $Out | Out-Null

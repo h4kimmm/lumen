@@ -29,6 +29,7 @@ public sealed partial class MainWindow
         shortcut.Invoked += (_, e) => { e.Handled = true; SearchBox.Focus(FocusState.Keyboard); };
         Root.KeyboardAccelerators.Add(shortcut);
         Root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
+        SearchBox.GotFocus += (_, _) => _library?.Analysis.GetReady();
         SearchBox.KeyDown += (_, e) =>
         {
             if (e.Key != VirtualKey.Escape || SearchBox.Text.Length == 0) return;

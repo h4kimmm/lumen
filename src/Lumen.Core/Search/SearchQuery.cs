@@ -8,7 +8,8 @@ namespace Lumen.Core.Search;
 public sealed record SearchDate(int? Year, int? Month, int? Day);
 
 /// <summary>Il testo scritto nel campo di ricerca, diviso in parole e data. Le parole devono esserci tutte.</summary>
-public sealed partial record SearchQuery(IReadOnlyList<string> Words, SearchDate? Date)
+/// <param name="Phrase">La frase senza la data, con accenti e parole di legame: serve a descrivere il contenuto di una foto. Vuota se non descrive nulla.</param>
+public sealed partial record SearchQuery(IReadOnlyList<string> Words, SearchDate? Date, string Phrase = "")
 {
     private static readonly string[] Months =
         ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
@@ -21,8 +22,9 @@ public sealed partial record SearchQuery(IReadOnlyList<string> Words, SearchDate
 
     public static SearchQuery Parse(string text, DateOnly today)
     {
-        var tokens = Fold(text).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(t => t.Trim(',', ';', '"', '“', '”')).Where(t => t.Length > 0).ToList();
-        var words = new List<string>();
+        var written = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(t => t.Trim(',', ';', '"', '“', '”')).Where(t => Fold(t).Length > 0).ToList();
+        var tokens = written.Select(Fold).ToList();
+        var (words, said) = (new List<string>(), new List<string>());
         SearchDate? date = null;
         for (var i = 0; i < tokens.Count; i++)
         {
@@ -32,11 +34,19 @@ public sealed partial record SearchQuery(IReadOnlyList<string> Words, SearchDate
                 date = read.Date;
                 i += read.Length - 1;
             }
-            else words.Add(tokens[i]);
+            else { words.Add(tokens[i]); said.Add(written[i]); }
         }
         var meaningful = words.Where(w => !Joining.Contains(w)).ToList();
         // Se la frase è fatta solo di parole di legame, si cercano quelle.
-        return new(meaningful.Count > 0 || date is not null ? meaningful : words, date);
+        return new(meaningful.Count > 0 || date is not null ? meaningful : words, date, Describe(said));
+    }
+
+    /// <summary>"foto di cani al mare ad" diventa "cani al mare". Nomi di file e numeri non descrivono nulla.</summary>
+    private static string Describe(List<string> said)
+    {
+        bool Joins(string word) => Joining.Contains(Fold(word));
+        var kept = said.SkipWhile(Joins).Reverse().SkipWhile(Joins).Reverse().ToList();
+        return kept.Any(w => w.Any(c => char.IsDigit(c) || c is '_' or '\\')) ? "" : string.Join(' ', kept).ToLowerInvariant();
     }
 
     private static (SearchDate Date, int Length)? ReadDate(List<string> tokens, int at, DateOnly today)

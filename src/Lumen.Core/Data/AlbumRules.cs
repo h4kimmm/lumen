@@ -1,15 +1,16 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Lumen.Core.Vision;
 
 namespace Lumen.Core.Data;
 
 [JsonConverter(typeof(JsonStringEnumConverter<RuleKind>))]
-public enum RuleKind { Tag, Date, Shape, Folder, Favorite, Format }
+public enum RuleKind { Tag, Date, Shape, Folder, Favorite, Format, Color }
 
 /// <param name="Value">
 /// Tag: il suo numero. Date: "2026", "2026-08" o "2026-08-22". Shape: "landscape", "portrait" o "square".
-/// Folder: numero della cartella e sottocartella separati da "|". Format: "jpeg", "png", "webp" o "heic". Favorite: vuoto.
+/// Folder: numero della cartella e sottocartella separati da "|". Format: "jpeg", "png", "webp" o "heic". Favorite: vuoto. Color: un nome di <see cref="Vision.NamedColor"/>.
 /// </param>
 public sealed record AlbumRule(RuleKind Kind, string Value);
 
@@ -42,6 +43,8 @@ public sealed record AlbumRules(bool All, IReadOnlyList<AlbumRule> Rules)
             case RuleKind.Tag when long.TryParse(rule.Value, CultureInfo.InvariantCulture, out var tag):
                 args.Add((name, tag));
                 return $"p.id IN (SELECT photo_id FROM photo_tags WHERE tag_id={name})";
+            case RuleKind.Color when Enum.TryParse<NamedColor>(rule.Value, out var color) && Enum.IsDefined(color):
+                return $"p.id IN (SELECT photo_id FROM insights WHERE colors & {Palette.Mask(color)} <> 0)";
             case RuleKind.Shape:
                 return rule.Value switch
                 {

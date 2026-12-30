@@ -22,3 +22,14 @@ Si usa l'ultima riga. La versione int8 già pronta rovina l'italiano, quindi non
 `build/prepara-modello.py` crea i due file del testo. Testo in minuscolo, fine frase = 1, riempimento = 0 fino a 64.
 
 Le foto simili danno in media 4 risultati su 5 uguali al modello completo.
+
+## Quando una foto conta come risultato
+
+Misurato su 2.000 foto di Open Images con le loro etichette, che sono incomplete: una parte dei risultati contati come sbagliati è giusta.
+
+- Una frase trova le foto con somiglianza di almeno 0,07 e almeno 2,5 deviazioni sopra la media di quella frase su 256 foto di riferimento (`riferimento.bin`). Così si trovano 8 foto giuste su 10 e almeno metà dei risultati è giusta; i risultati sono in ordine di somiglianza, quindi quelli dubbi stanno in fondo.
+- La seconda condizione serve per nomi di file e sigle, che somigliano un po' a tutto: senza, una parola senza senso trovava circa 1.600 foto su 2.000, con la soglia da 2 a 40.
+- Due foto sono simili da 0,7 in su: metà delle foto ne ha 6 o meno, 1 su 20 più di 51.
+- I colori vivi contano se coprono almeno il 12% della foto; bianco, grigio e nero almeno il 40%.
+
+Tempo di una ricerca su 50.000 foto, sullo stesso server: tra 200 e 380 ms, di cui 56 per leggere la frase.

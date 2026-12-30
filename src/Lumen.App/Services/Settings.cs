@@ -23,6 +23,8 @@ public sealed class Settings
     public bool ExportDetails { get; set; } = true;
     public string? ExportFolder { get; set; }
 
+    public bool AnalysisPaused { get; set; }
+
     public static Settings Load()
     {
         try { return File.Exists(Location) ? JsonSerializer.Deserialize<Settings>(File.ReadAllText(Location)) ?? new() : new(); }
