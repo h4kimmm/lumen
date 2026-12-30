@@ -149,6 +149,16 @@ public sealed class WritingTests : IDisposable
         Assert.Throws<InvalidDataException>(() => Write(path, All));
     }
 
+    [Fact]
+    public void A_photo_without_a_date_does_not_jump_to_today()
+    {
+        var path = Save(Image(ExportFormat.Jpeg), "a.jpg");
+        var date = new DateTime(2019, 5, 6, 7, 8, 9, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(path, date);
+        Write(path, new FileDetails { Author = "Pia" });
+        Assert.Equal(date.AddSeconds(1), File.GetLastWriteTimeUtc(path));
+    }
+
     [Theory]
     [InlineData("38.7139, -9.1394", 38.7139, -9.1394)]
     [InlineData("38,7139 -9,1394", 38.7139, -9.1394)]

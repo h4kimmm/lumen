@@ -268,7 +268,7 @@ function Interagisci($p) {
     "SCRITTO $scritto, Windows legge: '$($dati.Title)', '$($dati.Author)', latitudine $($dati.GetQuery('System.GPS.Latitude'))"; $flusso.Dispose()
     if ($dati.Title -ne 'Tramonto dal molo' -or "$($dati.Author)" -ne 'Prova Autore') { throw 'Windows non rilegge i dati' }
   }
-  Passo 'dopo-la-scrittura' { Tasti '{ENTER}'; Start-Sleep 4; $null = Trova $finestra 'Tramonto dal molo'; $null = Trova $finestra 'Griglia delle foto' }
+  Passo 'dopo-la-scrittura' { Tasti '{ENTER}'; Start-Sleep 4; $null = Trova $finestra '22 ago 2026, 00:00'; $null = Trova $finestra 'Tramonto dal molo'; $null = Trova $finestra 'Griglia delle foto' }
   # Le stesse azioni di fila, senza aspettare che finiscano: una chiusura rara deve saltare fuori qui.
   Passo 'resistenza' {
     function Tocca($nome) { (Trova $finestra $nome).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }

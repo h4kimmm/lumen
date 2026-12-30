@@ -35,6 +35,9 @@ public static class FileWriter
             }
             if (!File.ReadAllBytes(temp).AsSpan().SequenceEqual(changed)) throw new IOException("Il disco non ha scritto il file correttamente.");
             File.SetCreationTimeUtc(temp, before.CreationTimeUtc);
+            // Una foto senza data di scatto si ordina con quella del file: dev'essere la stessa, o salterebbe a oggi.
+            // Il secondo in più fa capire a LUMEN e ai programmi di copia che il file è cambiato.
+            File.SetLastWriteTimeUtc(temp, before.LastWriteTimeUtc.AddSeconds(1));
             // Un altro programma può averlo salvato mentre si lavorava: le sue modifiche contano di più.
             before.Refresh();
             if (before.Length != original.Length || !File.ReadAllBytes(path).AsSpan().SequenceEqual(original)) throw new IOException("Il file è cambiato nel frattempo.");
