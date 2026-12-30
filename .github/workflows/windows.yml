@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        giro: [a, b, c, x, y, z]
+        giro: [a, b, c, d, e, x, y, z, xy, yz]
     env:
       GEN0: ${{ contains('xyz', matrix.giro) && '40000' || '' }}
     steps:
