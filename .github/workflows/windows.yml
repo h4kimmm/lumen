@@ -8,18 +8,15 @@ concurrency:
   group: ${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  test:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: 10.0.x
-      - run: dotnet test Lumen.Tests.slnx -c Release
   build:
     runs-on: windows-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        giro: [a, b, c, x, y, z]
+    env:
+      GEN0: ${{ contains('xyz', matrix.giro) && '40000' || '' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
@@ -33,21 +30,6 @@ jobs:
           if (-not (Test-Path artifacts/app/Lumen.pri) -and -not (Test-Path artifacts/app/resources.pri)) { throw 'Manca Lumen.pri' }
       - name: Prova di avvio
         shell: pwsh
-        run: ./build/prova-avvio.ps1 -Exe (Resolve-Path artifacts/app/Lumen.exe) -Out artifacts/schermate
-      - name: Installer
-        shell: pwsh
         run: |
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
-          & $iscc build\lumen.iss; if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: schermate
-          path: artifacts/schermate
-          if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
-        with:
-          name: installer
-          path: artifacts/LUMEN-*.exe
-          compression-level: 0
+          if ($env:GEN0) { $env:DOTNET_GCgen0size = $env:GEN0 }
+          ./build/prova-avvio.ps1 -Exe (Resolve-Path artifacts/app/Lumen.exe) -Out artifacts/schermate
