@@ -25,7 +25,11 @@ foreach ($tema in 'chiaro', 'scuro') {
   Start-Sleep 14
   $area = [Windows.Forms.Screen]::PrimaryScreen.Bounds
   $bmp = [Drawing.Bitmap]::new($area.Width, $area.Height); $g = [Drawing.Graphics]::FromImage($bmp)
-  $g.CopyFromScreen($area.Location, [Drawing.Point]::Empty, $area.Size); $bmp.Save("$Out\$tema.png"); $g.Dispose(); $bmp.Dispose()
+  $g.CopyFromScreen($area.Location, [Drawing.Point]::Empty, $area.Size); $bmp.Save("$Out\$tema.png")
+  # Copia ridotta nel registro, leggibile anche da dove gli allegati di GitHub non si scaricano.
+  $ms = [IO.MemoryStream]::new(); $bmp.Save($ms, [Drawing.Imaging.ImageFormat]::Jpeg)
+  "::group::schermata $tema"; "IMMAGINE $tema " + [Convert]::ToBase64String($ms.ToArray()); '::endgroup::'
+  $g.Dispose(); $bmp.Dispose()
   $log = "$env:LUMEN_DATA\lumen.log"
   if ($p.HasExited) {
     if (Test-Path $log) { Get-Content $log }
