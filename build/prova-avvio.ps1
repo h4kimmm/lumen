@@ -31,7 +31,16 @@ function Tasti($tasti) { [Windows.Forms.SendKeys]::SendWait($tasti); Start-Sleep
 $errori = [Collections.Generic.List[string]]::new()
 function Passo($nome, [scriptblock]$azione) {
   try { . $azione } catch { $errori.Add("${nome}: $_"); "NON RIUSCITO ${nome}: $_" }
+  if ($p.HasExited -and -not $script:chiusa) {
+    $script:chiusa = $true; $errori.Add("LUMEN si è chiusa durante: $nome")
+    "CHIUSA durante $nome, codice 0x$('{0:X8}' -f $p.ExitCode)"; Start-Sleep 5; Rapporto
+  }
   Scatta $nome
+}
+# Cosa sa Windows di una chiusura improvvisa: modulo, codice e, se c'è, la catena delle chiamate.
+function Rapporto {
+  Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-3)} -ErrorAction SilentlyContinue |
+    Where-Object ProviderName -in 'Application Error', '.NET Runtime', 'Windows Error Reporting' | Select-Object -First 6 | ForEach-Object { "RAPPORTO $($_.ProviderName):"; $_.Message }
 }
 # Usa la Home come farebbe una persona: mouse, rotella, tastiera e Assistente vocale.
 function Interagisci($p) {
@@ -273,7 +282,7 @@ foreach ($tema in 'chiaro', 'scuro') {
   $log = "$env:LUMEN_DATA\lumen.log"
   if ($p.HasExited) {
     if (Test-Path $log) { Get-Content $log }
-    Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-2)} -ErrorAction SilentlyContinue | Select-Object -First 5 | Format-List Message
+    Rapporto
     throw "LUMEN si è chiusa da sola (codice $($p.ExitCode))"
   }
   "$tema`: memoria $([math]::Round($p.WorkingSet64 / 1MB)) MB, anteprime $((Get-ChildItem "$env:LUMEN_DATA\Anteprime" -Recurse -File).Count)"
