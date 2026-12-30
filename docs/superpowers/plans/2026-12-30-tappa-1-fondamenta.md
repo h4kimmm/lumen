@@ -66,7 +66,7 @@
 - [ ] Compila su Windows, avvio di prova con schermate chiara e scura, commit.
 
 ### Task 7: Prova AI
-- [ ] Misurare SigLIP 2 base compresso: memoria, ms per foto, qualità in italiano rispetto al completo. Esito in `docs/prova-ai.md`.
+- [x] Fatto: vedi `docs/prova-ai.md`.
 
 ### Task 8: Installer
 - [ ] Pacchetto autonomo per utente, senza diritti di amministratore, prodotto in automatico su Windows.
