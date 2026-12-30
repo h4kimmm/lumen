@@ -1,0 +1,237 @@
+using Lumen.App.Services;
+using Lumen.Core.Data;
+using Lumen.Core.Layout;
+using Lumen.Core.Thumbnails;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Windows.System;
+
+namespace Lumen.App.Controls;
+
+/// <summary>
+/// La griglia della Home. Crea solo le celle visibili, più un margine sopra e sotto,
+/// quindi costa lo stesso con cento foto o con centomila.
+/// </summary>
+public sealed partial class GalleryView : UserControl
+{
+    private const double RowHeight = 230, Gap = 4;
+
+    private readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+    private readonly Canvas _canvas = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+    private readonly Dictionary<int, PhotoCell> _cells = [];
+    private readonly Dictionary<int, FrameworkElement> _headers = [];
+    private readonly Stack<PhotoCell> _spareCells = new();
+
+    private IReadOnlyList<PhotoItem> _photos = [];
+    private GalleryLayout _layout = GalleryLayout.Empty;
+    private Func<PhotoItem, string> _pathOf = p => p.RelativePath;
+    private ThumbnailStore? _thumbnails;
+    private long? _selectedId;
+
+    public event Action? LayoutChanged;
+    public event Action<double>? Scrolled;
+    public event Action<PhotoItem>? FavoriteToggled;
+
+    public GalleryLayout Layout => _layout;
+    public double Offset => _scroll.VerticalOffset;
+
+    public GalleryView()
+    {
+        IsTabStop = true;
+        UseSystemFocusVisuals = false;
+        _scroll.Content = _canvas;
+        _scroll.IsTabStop = false;
+        Content = _scroll;
+        _scroll.ViewChanged += (_, _) => { Realize(); Scrolled?.Invoke(_scroll.VerticalOffset); };
+        _scroll.SizeChanged += (_, e) =>
+        {
+            if (e.NewSize.Width != e.PreviousSize.Width) Rebuild(); else Realize();
+        };
+        KeyDown += OnKeyDown;
+        // Lo ScrollViewer consumerebbe le frecce prima di noi.
+        _scroll.PreviewKeyDown += OnKeyDown;
+    }
+
+    public void SetPhotos(IReadOnlyList<PhotoItem> photos, ThumbnailStore thumbnails, Func<PhotoItem, string> pathOf)
+    {
+        // La prima foto visibile resta ferma mentre la libreria si riempie.
+        var anchor = Anchor();
+        _photos = photos;
+        _thumbnails = thumbnails;
+        _pathOf = pathOf;
+        Rebuild(anchor);
+    }
+
+    public void ScrollTo(double offset, bool animate = false) => _scroll.ChangeView(null, offset, null, !animate);
+
+    private (long Id, double Delta)? Anchor()
+    {
+        if (_scroll.VerticalOffset <= 0) return null;
+        foreach (var block in _layout.Blocks.Take(_layout.Visible(_scroll.VerticalOffset, _scroll.VerticalOffset + _scroll.ViewportHeight)))
+            if (block.Kind == BlockKind.Row) return (_photos[block.First].Id, _scroll.VerticalOffset - block.Top);
+        return null;
+    }
+
+    private void Rebuild() => Rebuild(Anchor());
+
+    private void Rebuild((long Id, double Delta)? anchor)
+    {
+        var width = Math.Floor(_scroll.ActualWidth);
+        if (width <= 0) return;
+        _layout = JustifiedLayout.Build(_photos, width, RowHeight, Gap);
+        _canvas.Width = width;
+        _canvas.Height = _layout.TotalHeight;
+
+        foreach (var index in _cells.Keys.ToList()) if (index >= _photos.Count) Recycle(index);
+        foreach (var header in _headers.Values) _canvas.Children.Remove(header);
+        _headers.Clear();
+
+        if (anchor is { } a && IndexOf(a.Id) is >= 0 and var at && RowOf(at) is { } row)
+        {
+            _scroll.UpdateLayout();
+            _scroll.ChangeView(null, row.Top + a.Delta, null, true);
+        }
+        Realize();
+        LayoutChanged?.Invoke();
+    }
+
+    private void Realize()
+    {
+        if (_thumbnails is null) return;
+        var margin = Math.Max(_scroll.ViewportHeight, 400) / 2;
+        var top = _scroll.VerticalOffset - margin;
+        var range = _layout.Visible(top, _scroll.VerticalOffset + _scroll.ViewportHeight + margin);
+        var (start, count) = range.GetOffsetAndLength(_layout.Blocks.Count);
+
+        var photosNeeded = new HashSet<int>();
+        for (var b = start; b < start + count; b++)
+            if (_layout.Blocks[b] is { Kind: BlockKind.Row } row)
+                for (var i = row.First; i < row.First + row.Count; i++) photosNeeded.Add(i);
+        foreach (var index in _cells.Keys.Where(i => !photosNeeded.Contains(i)).ToList()) Recycle(index);
+        foreach (var index in _headers.Keys.Where(b => b < start || b >= start + count).ToList())
+        {
+            _canvas.Children.Remove(_headers[index]);
+            _headers.Remove(index);
+        }
+
+        for (var b = start; b < start + count; b++)
+        {
+            var block = _layout.Blocks[b];
+            if (block.Kind != BlockKind.Row)
+            {
+                if (_headers.ContainsKey(b)) continue;
+                var header = Header(block);
+                Canvas.SetTop(header, block.Top);
+                _headers[b] = header;
+                _canvas.Children.Add(header);
+                continue;
+            }
+            for (var i = block.First; i < block.First + block.Count; i++) Place(i, block);
+        }
+    }
+
+    private void Place(int index, GalleryBlock row)
+    {
+        var photo = _photos[index];
+        if (!_cells.TryGetValue(index, out var cell))
+        {
+            if (!_spareCells.TryPop(out cell!))
+            {
+                cell = new PhotoCell();
+                cell.Tapped += (s, _) => { Focus(FocusState.Pointer); Select(((PhotoCell)s).Index, false); };
+                _canvas.Children.Add(cell);
+            }
+            cell.Visibility = Visibility.Visible;
+            _cells[index] = cell;
+        }
+        cell.Width = _layout.CellWidth[index];
+        cell.Height = row.Height;
+        Canvas.SetLeft(cell, _layout.CellX[index]);
+        Canvas.SetTop(cell, row.Top);
+        if (cell.Photo != photo) cell.Show(photo, index, photo.Id == _selectedId, _thumbnails!, _pathOf(photo));
+    }
+
+    private void Recycle(int index)
+    {
+        if (!_cells.Remove(index, out var cell)) return;
+        cell.Release();
+        cell.Visibility = Visibility.Collapsed;
+        _spareCells.Push(cell);
+    }
+
+    private static FrameworkElement Header(GalleryBlock block)
+    {
+        if (block.Kind == BlockKind.Month)
+            return new TextBlock { Text = Texts.Month(block.Date), Style = Styled("MonthText") };
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        line.Children.Add(new TextBlock { Text = Texts.Day(block.Date), Style = Styled("DayText") });
+        line.Children.Add(new TextBlock { Text = Texts.Photos(block.Count), Style = Styled("QuietText"), VerticalAlignment = VerticalAlignment.Bottom });
+        return line;
+    }
+
+    private static Style Styled(string key) => (Style)Application.Current.Resources[key];
+
+    private void Select(int index, bool reveal)
+    {
+        if (index < 0 || index >= _photos.Count) return;
+        _selectedId = _photos[index].Id;
+        foreach (var cell in _cells.Values) cell.SetSelected(cell.Photo?.Id == _selectedId);
+        if (!reveal || RowOf(index) is not { } row) return;
+        const double air = 16;
+        if (row.Top - air < _scroll.VerticalOffset) ScrollTo(row.Top - air);
+        else if (row.Top + row.Height + air > _scroll.VerticalOffset + _scroll.ViewportHeight)
+            ScrollTo(row.Top + row.Height + air - _scroll.ViewportHeight);
+    }
+
+    private int IndexOf(long? id)
+    {
+        if (id is null) return -1;
+        for (var i = 0; i < _photos.Count; i++) if (_photos[i].Id == id) return i;
+        return -1;
+    }
+
+    private GalleryBlock? RowOf(int index)
+    {
+        int low = 0, high = _layout.Blocks.Count;
+        while (low < high)
+        {
+            var mid = (low + high) / 2;
+            if (_layout.Blocks[mid].First + (_layout.Blocks[mid].Kind == BlockKind.Row ? _layout.Blocks[mid].Count : 0) > index) high = mid; else low = mid + 1;
+        }
+        // Le intestazioni puntano alla stessa foto della riga che le segue.
+        while (low < _layout.Blocks.Count && _layout.Blocks[low].Kind != BlockKind.Row) low++;
+        return low < _layout.Blocks.Count ? _layout.Blocks[low] : null;
+    }
+
+    private void OnKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Handled || _photos.Count == 0) return;
+        var current = IndexOf(_selectedId);
+        switch (e.Key)
+        {
+            case VirtualKey.Left: Select(Math.Max(current - 1, 0), true); break;
+            case VirtualKey.Right: Select(Math.Min(current + 1, _photos.Count - 1), true); break;
+            case VirtualKey.Up: Select(Beside(current, -1), true); break;
+            case VirtualKey.Down: Select(Beside(current, 1), true); break;
+            case VirtualKey.PageUp: ScrollTo(_scroll.VerticalOffset - _scroll.ViewportHeight * 0.9, true); break;
+            case VirtualKey.PageDown: ScrollTo(_scroll.VerticalOffset + _scroll.ViewportHeight * 0.9, true); break;
+            case VirtualKey.Home: Select(0, false); ScrollTo(0); break;
+            case VirtualKey.End: Select(_photos.Count - 1, true); break;
+            case VirtualKey.F when current >= 0: FavoriteToggled?.Invoke(_photos[current]); break;
+            default: return;
+        }
+        e.Handled = true;
+    }
+
+    /// <summary>La foto più vicina in verticale, nella riga sopra o sotto.</summary>
+    private int Beside(int index, int direction)
+    {
+        if (index < 0) return 0;
+        if (RowOf(index) is not { } row) return index;
+        var edge = direction < 0 ? row.First - 1 : row.First + row.Count;
+        if (edge < 0 || edge >= _photos.Count || RowOf(edge) is not { } target) return index;
+        var center = _layout.CellX[index] + _layout.CellWidth[index] / 2;
+        return Enumerable.Range(target.First, target.Count).MinBy(i => Math.Abs(_layout.CellX[i] + _layout.CellWidth[i] / 2 - center));
+    }
+}

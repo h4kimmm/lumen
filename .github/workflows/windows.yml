@@ -1,0 +1,40 @@
+name: Windows
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test Lumen.Tests.slnx -c Release
+      - run: dotnet publish src/Lumen.App -c Release -r win-x64 -p:Platform=x64 -o artifacts/app
+      - name: Prova di avvio
+        shell: pwsh
+        run: ./build/prova-avvio.ps1 -Exe (Resolve-Path artifacts/app/Lumen.exe) -Out artifacts/schermate
+      - name: Installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc build\lumen.iss; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: schermate
+          path: artifacts/schermate
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: artifacts/LUMEN-*.exe
+          compression-level: 0

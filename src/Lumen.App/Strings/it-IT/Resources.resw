@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AllPhotos"><value>Tutte le foto</value></data>
+  <data name="Favorites"><value>Preferiti</value></data>
+  <data name="FoldersSection.Text"><value>Cartelle</value></data>
+  <data name="AddFolder"><value>Aggiungi cartella</value></data>
+  <data name="AddFolderButton.Content"><value>Scegli una cartella</value></data>
+  <data name="EmptyTitle"><value>Scegli dove sono le tue foto</value></data>
+  <data name="EmptyBody"><value>LUMEN le mostra tutte insieme e le lascia dove sono. Puoi aggiungere altre cartelle in seguito.</value></data>
+  <data name="NoPhotosTitle"><value>Nessuna foto qui</value></data>
+  <data name="NoPhotosBody"><value>Questa cartella non contiene file JPEG, PNG, WebP o HEIC.</value></data>
+  <data name="NoFavoritesTitle"><value>Ancora nessun preferito</value></data>
+  <data name="NoFavoritesBody"><value>Seleziona una foto e premi F per aggiungerla qui.</value></data>
+  <data name="Scanning"><value>Lettura delle foto</value></data>
+  <data name="FolderOffline"><value>Disco non collegato</value></data>
+  <data name="RemoveFolder"><value>Togli dalla libreria</value></data>
+  <data name="RemoveFolderTitle"><value>Togliere "{0}" dalla libreria?</value></data>
+  <data name="RemoveFolderBody"><value>I file restano sul disco. I preferiti di questa cartella andranno persi.</value></data>
+  <data name="Cancel"><value>Annulla</value></data>
+  <data name="FolderAlreadyIncluded"><value>Questa cartella è già nella libreria.</value></data>
+  <data name="PhotoCountOne"><value>1 foto</value></data>
+  <data name="PhotoCountMany"><value>{0} foto</value></data>
+  <data name="TimelineMonth"><value>{0}, {1}</value></data>
+  <data name="OpenFailed"><value>LUMEN non riesce ad aprire la libreria</value></data>
+</root>

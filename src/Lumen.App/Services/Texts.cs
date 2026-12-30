@@ -1,0 +1,20 @@
+using System.Globalization;
+using Microsoft.Windows.ApplicationModel.Resources;
+
+namespace Lumen.App.Services;
+
+public static class Texts
+{
+    private static readonly ResourceLoader Loader = new();
+    // L'interfaccia è in italiano: anche date e numeri, qualunque sia la lingua di Windows.
+    private static readonly CultureInfo Italian = CultureInfo.GetCultureInfo("it-IT");
+
+    public static string Get(string key) => Loader.GetString(key);
+    public static string Format(string key, params object[] args) => string.Format(Italian, Get(key), args);
+    public static string Month(DateOnly date) => Capital(date.ToString("MMMM yyyy", Italian));
+    public static string Day(DateOnly date) => Capital(date.ToString("dddd d", Italian));
+    public static string Number(int value) => value.ToString("N0", Italian);
+    public static string Photos(int count) => count == 1 ? Get("PhotoCountOne") : Format("PhotoCountMany", Number(count));
+
+    private static string Capital(string text) => char.ToUpper(text[0], Italian) + text[1..];
+}
