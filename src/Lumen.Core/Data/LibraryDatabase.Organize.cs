@@ -84,8 +84,22 @@ public sealed partial class LibraryDatabase
                 """, r => new PhotoFile(r.GetInt64(0), r.GetInt64(1), r.GetString(2), r.GetString(3), r.GetBoolean(4)), ("$p", photoId));
     }
 
-    /// <summary>Segna i file come assenti subito, senza aspettare la scansione. Se tornano dal Cestino ritrovano tutto.</summary>
-    public void MarkMissing(IEnumerable<long> fileIds) => Each("UPDATE files SET missing=1 WHERE id=$x", fileIds);
+    /// <summary>I file messi nel Cestino da LUMEN escono subito dalla libreria. Se tornano ritrovano preferito, album e tag.</summary>
+    public void MarkDeleted(IEnumerable<long> fileIds, DateTime now) => Each("UPDATE files SET missing=1, deleted_at=$t WHERE id=$x", fileIds, ("$t", now.Ticks));
+
+    /// <summary>File tornati al loro posto dal Cestino.</summary>
+    public void MarkRestored(IEnumerable<long> fileIds) => Each("UPDATE files SET missing=0, deleted_at=NULL WHERE id=$x", fileIds);
+
+    /// <summary>I file eliminati da LUMEN e non ancora tornati. Se sono ancora nel Cestino lo sa solo Windows.</summary>
+    public IReadOnlyList<DeletedFile> Deleted()
+    {
+        lock (_gate)
+            return Query("""
+                SELECT f.id, d.path, f.path, p.fingerprint, p.rotation, iif(p.rotation % 180 = 0, f.width, f.height), iif(p.rotation % 180 = 0, f.height, f.width)
+                FROM files f JOIN photos p ON p.id=f.photo_id JOIN folders d ON d.id=f.folder_id
+                WHERE f.missing=1 AND f.deleted_at IS NOT NULL ORDER BY f.deleted_at DESC, f.id
+                """, r => new DeletedFile(r.GetInt64(0), Path.Combine(r.GetString(1), r.GetString(2)), r.IsDBNull(3) ? null : r.GetString(3), r.GetInt32(4), r.GetInt32(5), r.GetInt32(6)));
+    }
 
     /// <summary>Per ogni file visibile, la cartella in cui si trova.</summary>
     public IReadOnlyList<PhotoPlace> Places()

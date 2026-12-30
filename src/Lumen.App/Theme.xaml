@@ -201,6 +201,10 @@
     <Style x:Key="ViewerSurface" TargetType="Grid">
         <Setter Property="Background" Value="{ThemeResource CanvasBrush}" />
     </Style>
+    <Style x:Key="FootLine" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{ThemeResource SilverBrush}" />
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+    </Style>
     <Style x:Key="InspectorPanel" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource CanvasBrush}" />
         <Setter Property="BorderBrush" Value="{ThemeResource SilverBrush}" />

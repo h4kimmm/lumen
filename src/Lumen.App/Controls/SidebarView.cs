@@ -23,6 +23,7 @@ public sealed partial class SidebarView : UserControl
 
     private readonly StackPanel _list = new() { Padding = new Thickness(12, 2, 12, 12), TabFocusNavigation = KeyboardNavigationMode.Once, XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Enabled };
     private readonly Dictionary<Destination, SidebarRow> _rows = [];
+    private readonly Dictionary<Destination, SidebarRow> _fixed = [];
     private readonly HashSet<Destination> _expanded = [];
     private readonly HashSet<long> _seenFolders = [];
     private SidebarData? _data;
@@ -38,7 +39,23 @@ public sealed partial class SidebarView : UserControl
     public SidebarView()
     {
         IsTabStop = false;
-        Content = new ScrollViewer { Content = _list, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        // Cestino e Impostazioni restano in vista anche con molti album.
+        foreach (var (place, glyph, name) in new[] { (Place.Bin, "\uE74D", "Bin"), (Place.Settings, "\uE713", "Settings") })
+        {
+            var destination = new Destination(place);
+            var row = _fixed[destination] = new SidebarRow(glyph, Texts.Get(name), 0, null);
+            AutomationProperties.SetName(row, Texts.Get(name));
+            row.Click += (_, _) => Navigate?.Invoke(destination);
+        }
+        var foot = new StackPanel { Padding = new Thickness(12, 8, 12, 8), TabFocusNavigation = KeyboardNavigationMode.Once, XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Enabled };
+        foreach (var row in _fixed.Values) foot.Children.Add(row);
+        var line = new Border { Style = Styled("FootLine"), Child = foot };
+        Grid.SetRow(line, 1);
+        Content = new Grid
+        {
+            RowDefinitions = { new(), new() { Height = GridLength.Auto } },
+            Children = { new ScrollViewer { Content = _list, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }, line },
+        };
         AutomationProperties.SetName(this, Texts.Get("Library"));
     }
 
@@ -55,7 +72,7 @@ public sealed partial class SidebarView : UserControl
     public void SetActive(Destination? destination)
     {
         _active = destination;
-        foreach (var (key, row) in _rows) row.SetActive(key == destination?.Entry);
+        foreach (var (key, row) in _rows.Concat(_fixed)) row.SetActive(key == destination?.Entry);
     }
 
     private void Update()

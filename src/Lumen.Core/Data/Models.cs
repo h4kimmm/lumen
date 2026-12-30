@@ -20,6 +20,9 @@ public sealed record PhotoFile(long Id, long FolderId, string FolderPath, string
     public string FullPath => Path.Combine(FolderPath, RelativePath);
 }
 
+/// <summary>Un file che LUMEN ha messo nel Cestino, con ciò che serve a mostrarlo.</summary>
+public sealed record DeletedFile(long Id, string FullPath, string? Fingerprint, int Rotation, int Width, int Height);
+
 /// <param name="Cover">Impronta della foto più recente, per la miniatura.</param>
 public sealed record Album(long Id, string Name, int Count, string? Cover = null, int CoverRotation = 0);
 public sealed record LibraryCounts(int All, int Favorites, int Recent);

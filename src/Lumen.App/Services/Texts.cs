@@ -14,6 +14,12 @@ public static class Texts
     public static string Month(DateOnly date) => Capital(date.ToString("MMMM yyyy", Italian));
     public static string Day(DateOnly date) => Capital(date.ToString("dddd d", Italian));
     public static string Moment(DateTime time) => time.ToString("d MMM yyyy, HH:mm", Italian);
+    public static string Deleted(DateTime time) => (DateTime.Today - time.Date).Days switch
+    {
+        0 => Get("DeletedToday"),
+        1 => Get("DeletedYesterday"),
+        _ => Format("DeletedOn", time.ToString(time.Year == DateTime.Today.Year ? "d MMMM" : "d MMMM yyyy", Italian)),
+    };
     public static string FileSize(long bytes) => bytes >= 1 << 20
         ? (bytes / 1048576.0).ToString("N1", Italian) + " MB"
         : Math.Max(1, bytes / 1024).ToString("N0", Italian) + " KB";

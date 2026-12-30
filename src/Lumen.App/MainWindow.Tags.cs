@@ -29,6 +29,9 @@ public sealed partial class MainWindow
         // I tag restano, senza categoria: non c'è nulla da confermare.
         Tags.DeleteCategory += category => Run(() => { _library!.Data.DeleteCategory(category.Id); return Task.CompletedTask; });
 
+        Bin.SelectionChanged += ShowBinActions;
+        SettingsPage.ThemeChanged += ApplyTheme;
+
         Albums.Open += album => Go(new(Place.Album, album.Id));
         Albums.Rename += album => Run(() => RenameAlbumAsync(album));
         Albums.Delete += album => Run(() => DeleteAlbumAsync(album));

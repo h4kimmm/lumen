@@ -15,8 +15,7 @@ public sealed partial class MainWindow
         Gallery.OpenRequested += index =>
         {
             Viewer.Open(Gallery.Photos, index, _library!.Thumbnails, PathOf);
-            // I pulsanti di Windows devono leggersi sul fondo scuro.
-            AppWindow.TitleBar.PreferredTheme = TitleBarTheme.Dark;
+            ApplyTheme();
         };
         Viewer.TitleBarChanged += LetClicksThrough;
         Viewer.FavoriteToggled += ToggleFavorite;
@@ -36,7 +35,7 @@ public sealed partial class MainWindow
             }
             var last = Viewer.Photo;
             Viewer.Close();
-            AppWindow.TitleBar.PreferredTheme = TitleBarTheme.UseDefaultAppMode;
+            ApplyTheme();
             LetClicksThrough();
             Gallery.Return(last?.Id);
         };

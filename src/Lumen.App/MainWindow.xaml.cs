@@ -19,6 +19,7 @@ public sealed partial class MainWindow : Window
     private Dictionary<long, string> _folders = [];
     private bool _refreshing, _refreshAgain;
     private bool _wantsInspector = true;
+    private readonly Settings _settings = Settings.Load();
 
     public MainWindow()
     {
@@ -27,7 +28,7 @@ public sealed partial class MainWindow : Window
         SetTitleBar(DragArea);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "lumen.ico"));
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
-        AppWindow.TitleBar.PreferredTheme = TitleBarTheme.UseDefaultAppMode;
+        ApplyTheme();
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.PreferredMinimumWidth = 900;
@@ -79,6 +80,14 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void ApplyTheme()
+    {
+        Root.RequestedTheme = _settings.Theme;
+        // Il visualizzatore è sempre scuro, anche nei pulsanti di Windows.
+        AppWindow.TitleBar.PreferredTheme = Viewer.IsOpen || _settings.Theme == ElementTheme.Dark ? TitleBarTheme.Dark
+            : _settings.Theme == ElementTheme.Light ? TitleBarTheme.Light : TitleBarTheme.UseDefaultAppMode;
+    }
+
     /// <summary>1440 x 900 come nel disegno, o meno se lo schermo è più piccolo.</summary>
     private void FitToScreen()
     {
@@ -113,7 +122,7 @@ public sealed partial class MainWindow : Window
                     Go(new(Place.Photos));
                     continue;
                 }
-                if (destination.IsList && search.Length == 0) { ShowList(data); continue; }
+                if (destination.IsList && search.Length == 0) { await ShowListAsync(data); continue; }
                 var filter = search.Length > 0 ? new PhotoFilter(Search: SearchQuery.Parse(search, DateOnly.FromDateTime(DateTime.Now))) : destination.Filter;
                 var photos = await _library.LoadAsync(filter);
                 if (destination != _destination || search != _search) { _refreshAgain = true; continue; }
@@ -132,25 +141,39 @@ public sealed partial class MainWindow : Window
         _ => true,
     };
 
-    private void ShowList(SidebarData data)
+    private async Task ShowListAsync(SidebarData data)
     {
-        var tags = _destination.Place == Place.Tags;
-        var count = tags ? data.Tags.Count : data.Albums.Count;
+        var place = _destination.Place;
         PageTitle.Text = PageName(data);
-        Count.Text = Status.Text = "";
+        Status.Text = "";
         Progress.IsActive = false;
         GalleryArea.Visibility = InspectorButton.Visibility = Visibility.Collapsed;
-        if (tags) Tags.Show(data.Tags, data.Categories); else Albums.Show(data.Albums, _library!.Thumbnails);
-        if (count == 0 && tags) ShowEmpty(Texts.Get("NoTagsTitle"), Texts.Get("NoTagsBody"), canAdd: false);
-        else if (count == 0) ShowEmpty(Texts.Get("NoAlbumsTitle"), Texts.Get("NoAlbumsBody"), canAdd: false);
-        else Empty.Visibility = Visibility.Collapsed;
-        Tags.Visibility = tags && count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        Albums.Visibility = !tags && count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var bin = place == Place.Bin ? await Task.Run(() => RecycleBin.Find(_library!.Data.Deleted())) : [];
+        if (place != _destination.Place) return;
+        Count.Text = place == Place.Bin ? Texts.Get("BinBody") : "";
+        var count = place switch { Place.Tags => data.Tags.Count, Place.Albums => data.Albums.Count, Place.Bin => bin.Count, _ => 1 };
+        switch (place)
+        {
+            case Place.Tags: Tags.Show(data.Tags, data.Categories); break;
+            case Place.Albums: Albums.Show(data.Albums, _library!.Thumbnails); break;
+            case Place.Bin: Bin.Show(bin, _library!.Thumbnails); ShowBinActions(); break;
+            case Place.Settings: SettingsPage.Show(_settings); break;
+        }
+        ShowPage(count > 0 ? place : null);
+        if (count > 0) Empty.Visibility = Visibility.Collapsed;
+        else ShowEmpty(Texts.Get($"No{place}Title"), Texts.Get($"No{place}Body"), canAdd: false);
+    }
+
+    /// <summary>Una pagina per volta; null per la griglia delle foto o per una pagina vuota.</summary>
+    private void ShowPage(Place? place)
+    {
+        foreach (var (page, element) in new (Place, UIElement)[] { (Place.Tags, Tags), (Place.Albums, Albums), (Place.Bin, Bin), (Place.Bin, BinActions), (Place.Settings, SettingsPage) })
+            element.Visibility = page == place ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void Show(IReadOnlyList<PhotoItem> photos, SidebarData data)
     {
-        Tags.Visibility = Albums.Visibility = Visibility.Collapsed;
+        ShowPage(null);
         InspectorButton.Visibility = Visibility.Visible;
         Gallery.SetPhotos(photos, _library!.Thumbnails, PathOf);
         if (Viewer.IsOpen) Viewer.Update(photos);
@@ -184,6 +207,8 @@ public sealed partial class MainWindow : Window
             case Place.Album: return data.Albums.First(a => a.Id == _destination.Id).Name;
             case Place.Tags: return Texts.Get("Tags");
             case Place.Albums: return Texts.Get("AllAlbums");
+            case Place.Bin: return Texts.Get("Bin");
+            case Place.Settings: return Texts.Get("Settings");
             case Place.Tag: return data.Tags.First(t => t.Id == _destination.Id).Name;
             case Place.Folder:
                 var path = Path.Combine(_folders[_destination.Id], _destination.SubPath);

@@ -116,7 +116,7 @@ public sealed class OrganizeTests : IDisposable
     public void Missing_copies_disappear_at_once()
     {
         var id = Add("a.jpg");
-        _db.MarkMissing(_db.Copies(id).Select(c => c.Id));
+        _db.MarkDeleted(_db.Copies(id).Select(c => c.Id), DateTime.UtcNow);
         Assert.Empty(_db.Photos(new()));
     }
 
@@ -186,5 +186,22 @@ public sealed class OrganizeTests : IDisposable
         _db.Rotate([id]);
         _db.Rotate([id]);
         Assert.Equal(before, _db.Photos(new())[0]);
+    }
+
+    [Fact]
+    public void Photo_back_from_the_bin_finds_its_favorite_album_and_tags()
+    {
+        var id = Add("a.jpg");
+        var (album, tag) = (_db.CreateAlbum("Mare"), _db.CreateTag("Sole", 0));
+        _db.SetFavorite(id, true); _db.AddToAlbum(album, [id]); _db.SetTag(tag, [id], true);
+        var file = _db.Copies(id).Single();
+
+        _db.MarkDeleted([file.Id], DateTime.UtcNow);
+        Assert.Empty(_db.Photos(new()));
+        Assert.Equal((file.Id, file.FullPath), (_db.Deleted().Single().Id, _db.Deleted().Single().FullPath));
+
+        _db.MarkRestored([file.Id]);
+        Assert.Empty(_db.Deleted());
+        Assert.True(_db.Photos(new(AlbumId: album, TagId: tag)).Single().IsFavorite);
     }
 }

@@ -138,7 +138,7 @@ public sealed partial class LibraryDatabase : IDisposable
             foreach (var (id, p) in changes.Updated.Where(u => folders.Contains(u.Photo.FolderId)))
             {
                 Run("""
-                    UPDATE files SET folder_id=$folder, path=$path, size=$size, modified=$mod, cloud_only=$cloud, missing=0,
+                    UPDATE files SET folder_id=$folder, path=$path, size=$size, modified=$mod, cloud_only=$cloud, missing=0, deleted_at=NULL,
                         taken_at=$taken, width=$w, height=$h, camera_make=$make, camera_model=$model
                     WHERE id=$id
                     """, tx, [.. Location(p), .. Details(p), ("$id", id)]);
@@ -146,7 +146,7 @@ public sealed partial class LibraryDatabase : IDisposable
             }
             foreach (var (id, p) in changes.Relocated.Where(u => folders.Contains(u.Photo.FolderId)))
                 Run("""
-                    UPDATE files SET folder_id=$folder, path=$path, size=$size, modified=$mod, cloud_only=$cloud, missing=0
+                    UPDATE files SET folder_id=$folder, path=$path, size=$size, modified=$mod, cloud_only=$cloud, missing=0, deleted_at=NULL
                     WHERE id=$id
                     """, tx, [.. Location(p), ("$id", id)]);
             foreach (var id in changes.Missing)

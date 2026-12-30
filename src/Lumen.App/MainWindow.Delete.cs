@@ -21,10 +21,34 @@ public sealed partial class MainWindow
         var left = (await RecycleBin.SendAsync(chosen.Select(f => f.FullPath).ToArray(), window)).ToHashSet();
         // Un disco scollegato proprio ora non deve far sembrare eliminate le foto.
         var gone = chosen.Where(f => !left.Contains(f.FullPath) && Directory.Exists(f.FolderPath)).ToList();
-        _library.Data.MarkMissing(gone.Select(f => f.Id));
+        _library.Data.MarkDeleted(gone.Select(f => f.Id), DateTime.UtcNow);
         if (Viewer.IsOpen) Viewer.Remove(photos.Where(p => _library.Data.Copies(p.Id).Count == 0).Select(p => p.Id).ToHashSet());
         if (gone.Count < chosen.Count) await TellAsync(Texts.Format("NotDeleted", Texts.Number(chosen.Count - gone.Count)));
     }
+
+    private async void OnRestore(object sender, RoutedEventArgs e) => await FromBinAsync(RecycleBin.Restore, "NotRestored", _library!.Data.MarkRestored);
+
+    private async void OnDeleteForever(object sender, RoutedEventArgs e)
+    {
+        var count = Bin.Chosen.Count;
+        var title = count == 1 ? Texts.Format("DeleteForeverOne", Path.GetFileName(Bin.Chosen[0].File.FullPath)) : Texts.Format("DeleteForeverMany", Texts.Number(count));
+        if (await ConfirmAsync(title, Texts.Get("DeleteForeverBody"), Texts.Get("DeleteForever"))) await FromBinAsync(RecycleBin.DeleteForever, "NotDeleted", _ => { });
+    }
+
+    private async Task FromBinAsync(Func<BinItem, bool> action, string failed, Action<IEnumerable<long>> done)
+    {
+        var chosen = Bin.Chosen;
+        try
+        {
+            var results = await Task.Run(() => chosen.Select(item => (item.File.Id, Done: action(item))).ToList());
+            done(results.Where(r => r.Done).Select(r => r.Id));
+            Refresh();
+            if (results.Count(r => !r.Done) is > 0 and var left) await TellAsync(Texts.Format(failed, Texts.Number(left)));
+        }
+        catch (Exception error) { Log.Write(error); }
+    }
+
+    private void ShowBinActions() => RestoreButton.IsEnabled = DeleteForeverButton.IsEnabled = Bin.Chosen.Count > 0;
 
     private async Task<IReadOnlyList<PhotoFile>> ConfirmDeleteAsync(int photos, List<PhotoFile> files)
     {
@@ -54,7 +78,7 @@ public sealed partial class MainWindow
             boxes.Add(box);
             list.Children.Add(box);
         }
-        return await dialog.ShowAsync() == ContentDialogResult.Primary ? [.. files.Where((_, i) => boxes[i].IsChecked == true)] : [];
+        return await dialog.ShowAsync() == ContentDialogResult.Primary ? files.Where((_, i) => boxes[i].IsChecked == true).ToList() : [];
 
         void Update(object sender, RoutedEventArgs e) => dialog.IsPrimaryButtonEnabled = boxes.Any(b => b.IsChecked == true);
     }

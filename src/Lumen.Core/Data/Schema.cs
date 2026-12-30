@@ -84,7 +84,10 @@ internal static class Schema
             PRIMARY KEY (tag_id, photo_id)) WITHOUT ROWID;
         CREATE INDEX photo_tags_photo ON photo_tags(photo_id);
         """,
-        // Gradi in senso orario. Il file originale non viene toccato.
-        "ALTER TABLE photos ADD COLUMN rotation INTEGER NOT NULL DEFAULT 0;",
+        // Rotazione: gradi in senso orario, il file originale non viene toccato. Eliminato: quando LUMEN lo ha messo nel Cestino.
+        """
+        ALTER TABLE photos ADD COLUMN rotation INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE files ADD COLUMN deleted_at INTEGER;
+        """,
     ];
 }

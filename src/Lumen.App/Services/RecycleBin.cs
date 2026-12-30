@@ -1,8 +1,14 @@
 using System.Runtime.InteropServices;
+using System.Security.Principal;
+using Lumen.Core.Data;
+using Lumen.Core.Scanning;
 
 namespace Lumen.App.Services;
 
-/// <summary>L'unico punto di LUMEN che toglie file originali, e lo fa solo verso il Cestino di Windows.</summary>
+/// <summary>
+/// L'unico punto di LUMEN che toglie file originali. Li manda nel Cestino di Windows; da lì si possono rimettere
+/// al loro posto o eliminare per sempre, ma solo quelli messi nel Cestino da LUMEN.
+/// </summary>
 public static class RecycleBin
 {
     private const uint Delete = 3;
@@ -25,13 +31,58 @@ public static class RecycleBin
                 };
                 var result = SHFileOperation(ref operation);
                 if (result != 0) Log.Write(new IOException($"Il Cestino ha risposto 0x{result:X}."));
-                done.SetResult([.. paths.Where(File.Exists)]);
+                done.SetResult(paths.Where(File.Exists).ToList());
             }
             catch (Exception e) { done.SetException(e); }
         }) { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         return done.Task;
+    }
+
+    /// <summary>Tra i file eliminati da LUMEN, quelli che sono ancora nel Cestino.</summary>
+    public static IReadOnlyList<BinItem> Find(IReadOnlyList<DeletedFile> deleted)
+    {
+        if (deleted.Count == 0 || WindowsIdentity.GetCurrent().User?.Value is not { } user) return [];
+        var found = new Dictionary<string, RecycledFile>(StringComparer.OrdinalIgnoreCase);
+        var everything = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = true };
+        foreach (var drive in deleted.Select(d => Path.GetPathRoot(d.FullPath)!).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var bin = Path.Combine(drive, "$Recycle.Bin", user);
+            if (!Directory.Exists(bin)) continue;
+            foreach (var info in Directory.EnumerateFiles(bin, "$I*", everything))
+            {
+                try
+                {
+                    // Dello stesso percorso conta l'eliminazione più recente.
+                    if (RecycledFile.Parse(info, File.ReadAllBytes(info)) is { } file && File.Exists(file.ContentPath)
+                        && (!found.TryGetValue(file.OriginalPath, out var other) || other.DeletedAt < file.DeletedAt)) found[file.OriginalPath] = file;
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write(e); }
+            }
+        }
+        return deleted.Where(d => found.ContainsKey(d.FullPath)).DistinctBy(d => d.FullPath, StringComparer.OrdinalIgnoreCase)
+            .Select(d => new BinItem(d, found[d.FullPath])).OrderByDescending(b => b.Place.DeletedAt).ToList();
+    }
+
+    /// <summary>Rimette il file dov'era. False se al suo posto ce n'è già un altro o il disco lo impedisce.</summary>
+    public static bool Restore(BinItem item) => Try(() =>
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(item.Place.OriginalPath)!);
+        File.Move(item.Place.ContentPath, item.Place.OriginalPath, overwrite: false);
+        File.Delete(item.Place.InfoPath);
+    }, () => !File.Exists(item.Place.ContentPath));
+
+    public static bool DeleteForever(BinItem item) => Try(() =>
+    {
+        File.Delete(item.Place.ContentPath);
+        File.Delete(item.Place.InfoPath);
+    }, () => !File.Exists(item.Place.ContentPath));
+
+    private static bool Try(Action action, Func<bool> done)
+    {
+        try { action(); return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write(e); return done(); }
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -50,3 +101,6 @@ public static class RecycleBin
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, EntryPoint = "SHFileOperationW")]
     private static extern int SHFileOperation(ref Operation operation);
 }
+
+/// <summary>Una foto eliminata da LUMEN e ancora recuperabile.</summary>
+public sealed record BinItem(DeletedFile File, RecycledFile Place);
