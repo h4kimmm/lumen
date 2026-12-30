@@ -34,6 +34,7 @@ public sealed partial class MainWindow : Window
         }
         FitToScreen();
 
+        AutomationProperties.SetName(Sidebar, Texts.Get("Library"));
         AutomationProperties.SetName(AddButton, Texts.Get("AddFolder"));
         ToolTipService.SetToolTip(AddButton, Texts.Get("AddFolder"));
 
@@ -160,13 +161,14 @@ public sealed partial class MainWindow : Window
             selected = (ListViewItem)Sidebar.Items[0];
         }
         Sidebar.SelectedItem = selected;
+        MarkActive();
         Sidebar.SelectionChanged += OnSidebarChanged;
     }
 
     private static ListViewItem Item(Destination destination, string glyph, string name)
     {
         var row = new Grid { ColumnSpacing = 11, ColumnDefinitions = { new() { Width = GridLength.Auto }, new() } };
-        row.Children.Add(new FontIcon { Glyph = glyph, FontSize = 16 });
+        row.Children.Add(new FontIcon { Glyph = glyph, Style = (Style)Application.Current.Resources["SidebarIcon"] });
         var text = new TextBlock { Text = name, Style = (Style)Application.Current.Resources["BodyText"], VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(text, 1);
         row.Children.Add(text);
@@ -175,10 +177,23 @@ public sealed partial class MainWindow : Window
         return item;
     }
 
+    /// <summary>La voce scelta ha testo in grassetto e icona blu, oltre allo sfondo grigio.</summary>
+    private void MarkActive()
+    {
+        foreach (var item in Sidebar.Items.OfType<ListViewItem>())
+        {
+            if (item.Content is not Grid row) continue;
+            var active = ReferenceEquals(item, Sidebar.SelectedItem);
+            ((FontIcon)row.Children[0]).Style = (Style)Application.Current.Resources[active ? "ActiveSidebarIcon" : "SidebarIcon"];
+            ((TextBlock)row.Children[1]).Style = (Style)Application.Current.Resources[active ? "ActiveText" : "BodyText"];
+        }
+    }
+
     private void OnSidebarChanged(object sender, SelectionChangedEventArgs e)
     {
         if (Sidebar.SelectedItem is not ListViewItem { Tag: Destination destination } || destination == _destination) return;
         _destination = destination;
+        MarkActive();
         Gallery.ScrollTo(0);
         Refresh();
     }

@@ -3,8 +3,11 @@ using Lumen.Core.Data;
 using Lumen.Core.Layout;
 using Lumen.Core.Thumbnails;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.System;
 
 namespace Lumen.App.Controls;
@@ -19,6 +22,10 @@ public sealed partial class GalleryView : UserControl
 
     private readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     private readonly Canvas _canvas = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+    // Copia dell'intestazione del mese, ferma in alto mentre le sue foto scorrono sotto.
+    private readonly TextBlock _monthText = new() { Style = Styled("MonthText") };
+    private readonly Border _month = new() { Style = Styled("StickyMonth"), Height = JustifiedLayout.MonthHeight, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed };
+    private readonly TranslateTransform _monthShift = new();
     private readonly Dictionary<int, PhotoCell> _cells = [];
     private readonly Dictionary<int, FrameworkElement> _headers = [];
     private readonly Stack<PhotoCell> _spareCells = new();
@@ -39,14 +46,28 @@ public sealed partial class GalleryView : UserControl
     public GalleryView()
     {
         IsTabStop = true;
-        UseSystemFocusVisuals = false;
+        UseSystemFocusVisuals = true;
+        FocusVisualMargin = new Thickness(-6, 0, -6, 0);
         _scroll.Content = _canvas;
         _scroll.IsTabStop = false;
-        Content = _scroll;
-        _scroll.ViewChanged += (_, _) => { Realize(); Scrolled?.Invoke(_scroll.VerticalOffset); };
+        _month.Child = _monthText;
+        _month.RenderTransform = _monthShift;
+        var root = new Grid();
+        root.Children.Add(_scroll);
+        root.Children.Add(_month);
+        // Il mese uscente viene spinto fuori dal bordo: senza ritaglio coprirebbe la barra del titolo.
+        root.SizeChanged += (_, e) => root.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, e.NewSize.Width, e.NewSize.Height) };
+        Content = root;
+        AutomationProperties.SetName(this, Texts.Get("Gallery"));
+        _scroll.ViewChanged += (_, _) => { Realize(); PinMonth(); Scrolled?.Invoke(_scroll.VerticalOffset); };
         _scroll.SizeChanged += (_, e) =>
         {
             if (e.NewSize.Width != e.PreviousSize.Width) Rebuild(); else Realize();
+        };
+        GotFocus += (_, _) =>
+        {
+            // Arrivando con Tab si deve vedere subito da quale foto si parte.
+            if (FocusState == FocusState.Keyboard && IndexOf(_selectedId) < 0) Select(FirstVisible(), true);
         };
         KeyDown += OnKeyDown;
         // Lo ScrollViewer consumerebbe le frecce prima di noi.
@@ -93,6 +114,7 @@ public sealed partial class GalleryView : UserControl
             _scroll.ChangeView(null, row.Top + a.Delta, null, true);
         }
         Realize();
+        PinMonth();
         LayoutChanged?.Invoke();
     }
 
@@ -123,12 +145,35 @@ public sealed partial class GalleryView : UserControl
                 if (_headers.ContainsKey(b)) continue;
                 var header = Header(block);
                 Canvas.SetTop(header, block.Top);
+                Canvas.SetLeft(header, block.X);
                 _headers[b] = header;
                 _canvas.Children.Add(header);
                 continue;
             }
             for (var i = block.First; i < block.First + block.Count; i++) Place(i, block);
         }
+    }
+
+    private void PinMonth()
+    {
+        var offset = _scroll.VerticalOffset;
+        var (current, next) = _layout.MonthAt(offset);
+        if (current is null || offset <= current.Top)
+        {
+            _month.Visibility = Visibility.Collapsed;
+            return;
+        }
+        _monthText.Text = Texts.Month(current.Date);
+        _monthShift.Y = next is null ? 0 : Math.Min(0, next.Top - offset - _month.Height);
+        _month.Visibility = Visibility.Visible;
+    }
+
+    private int FirstVisible()
+    {
+        var top = _scroll.VerticalOffset + JustifiedLayout.MonthHeight;
+        foreach (var block in _layout.Blocks.Take(_layout.Visible(top, top + _scroll.ViewportHeight)))
+            if (block.Kind == BlockKind.Row && block.Top >= top) return block.First;
+        return 0;
     }
 
     private void Place(int index, GalleryBlock row)
@@ -140,6 +185,7 @@ public sealed partial class GalleryView : UserControl
             {
                 cell = new PhotoCell();
                 cell.Tapped += (s, _) => { Focus(FocusState.Pointer); Select(((PhotoCell)s).Index, false); };
+                cell.FavoriteClicked += photo => FavoriteToggled?.Invoke(photo);
                 _canvas.Children.Add(cell);
             }
             cell.Visibility = Visibility.Visible;
@@ -164,7 +210,7 @@ public sealed partial class GalleryView : UserControl
     {
         if (block.Kind == BlockKind.Month)
             return new TextBlock { Text = Texts.Month(block.Date), Style = Styled("MonthText") };
-        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        var line = new StackPanel { MaxWidth = block.Width, Orientation = Orientation.Horizontal, Spacing = 12 };
         line.Children.Add(new TextBlock { Text = Texts.Day(block.Date), Style = Styled("DayText") });
         line.Children.Add(new TextBlock { Text = Texts.Photos(block.Count), Style = Styled("QuietText"), VerticalAlignment = VerticalAlignment.Bottom });
         return line;
@@ -177,11 +223,26 @@ public sealed partial class GalleryView : UserControl
         if (index < 0 || index >= _photos.Count) return;
         _selectedId = _photos[index].Id;
         foreach (var cell in _cells.Values) cell.SetSelected(cell.Photo?.Id == _selectedId);
+        Announce(PhotoCell.Describe(_photos[index]));
         if (!reveal || RowOf(index) is not { } row) return;
-        const double air = 16;
-        if (row.Top - air < _scroll.VerticalOffset) ScrollTo(row.Top - air);
+        // Sopra resta il mese fisso, e la riga deve mostrare anche la sua data.
+        const double air = 16, above = JustifiedLayout.MonthHeight + JustifiedLayout.DayHeight;
+        if (row.Top - above < _scroll.VerticalOffset) ScrollTo(row.Top - above);
         else if (row.Top + row.Height + air > _scroll.VerticalOffset + _scroll.ViewportHeight)
             ScrollTo(row.Top + row.Height + air - _scroll.ViewportHeight);
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new ListPeer(this);
+
+    /// <summary>L'Assistente vocale legge la foto selezionata: il focus resta sulla griglia.</summary>
+    private void Announce(string text) =>
+        (FrameworkElementAutomationPeer.FromElement(this))?.RaiseNotificationEvent(
+            AutomationNotificationKind.Other, AutomationNotificationProcessing.MostRecent, text, "foto");
+
+    private sealed partial class ListPeer(GalleryView owner) : FrameworkElementAutomationPeer(owner)
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.List;
+        protected override string GetClassNameCore() => nameof(GalleryView);
     }
 
     private int IndexOf(long? id)

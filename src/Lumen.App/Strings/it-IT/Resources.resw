@@ -26,4 +26,10 @@
   <data name="PhotoCountMany"><value>{0} foto</value></data>
   <data name="TimelineMonth"><value>{0}, {1}</value></data>
   <data name="OpenFailed"><value>LUMEN non riesce ad aprire la libreria</value></data>
+  <data name="Library"><value>Libreria</value></data>
+  <data name="Gallery"><value>Foto</value></data>
+  <data name="TimelineName"><value>Linea del tempo</value></data>
+  <data name="AddFavorite"><value>Aggiungi ai preferiti (F)</value></data>
+  <data name="RemoveFavorite"><value>Togli dai preferiti (F)</value></data>
+  <data name="FavoritePhoto"><value>{0}, preferita</value></data>
 </root>
