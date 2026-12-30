@@ -38,13 +38,13 @@
 
 ### Task 2: Metadati e impronta
 **Files:** `src/Lumen.Core/Imaging/PhotoMetadata.cs`, `Imaging/Fingerprint.cs`; test relativi.
-**Produces:** `MetadataReader.Read(Stream, DateTime fallback) -> PhotoMetadata(TakenAt, Width, Height, Orientation, CameraMake, CameraModel)`, larghezza e altezza già orientate; `Fingerprint.Compute(Stream) -> string` SHA-256 dell'intero contenuto.
+**Produces:** `MetadataReader.Read(Stream, DateTime fallback) -> PhotoMetadata(TakenAt, Width, Height, Orientation, CameraMake, CameraModel)`, larghezza e altezza già orientate; `Fingerprint.Compute(Stream) -> string` SHA-256 di lunghezza e tre campioni da 64 KB (inizio, centro, fine), così la prima scansione non legge interi gigabyte.
 - [ ] Test: EXIF letto; orientamento 6 scambia i lati; file corrotto restituisce il ripiego; data prima del 1826 o oltre un giorno nel futuro ignorata.
 - [ ] Implementare, test verdi, commit.
 
 ### Task 3: Scansione
-**Files:** `src/Lumen.Core/Scanning/FolderScanner.cs`, `Scanning/IFileSource.cs`; test `FolderScannerTests.cs`
-**Produces:** `FolderScanner.Scan(folder, known, ct, progress) -> ScanChanges(Added, Updated, Moved, Missing, FolderOffline)`.
+**Files:** `src/Lumen.Core/Scanning/LibraryScanner.cs`, `Scanning/IFileSource.cs`; test `LibraryScannerTests.cs`
+**Produces:** `LibraryScanner(IFileSource).Scan(folders, known, onChanges, ct) -> ScanResult(OfflineFolders, Unreadable, Seen)`; le modifiche arrivano a blocchi, così la griglia si riempie durante la lettura.
 - [ ] Test: nuova, invariata (non riletta), modificata, spostata, rinominata, copia, mancante, cartella assente, file bloccato, solo cloud, spostata tra due cartelle della libreria.
 - [ ] Implementare, test verdi, commit.
 
