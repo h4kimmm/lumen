@@ -168,4 +168,5 @@
   <data name="SmartHint"><value>{0} adesso. Quelle nuove che rispettano le regole entrano da sole.</value></data>
   <data name="EmptySmartAlbumBody"><value>Nessuna foto rispetta le regole di questo album. Quelle nuove che le rispettano entreranno da sole.</value></data>
   <data name="ChosenOne"><value>1 scelta</value></data>
+
 </root>

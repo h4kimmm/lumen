@@ -1,4 +1,5 @@
 using System.Reflection;
+using Lumen.App.Dialogs;
 using Lumen.App.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -14,6 +15,7 @@ public sealed partial class SettingsView : UserControl
     private readonly StackPanel _page = new() { MaxWidth = 620, HorizontalAlignment = HorizontalAlignment.Left, Spacing = 32, Padding = new Thickness(0, 6, 0, 32) };
     private readonly RadioButtons _theme = new();
     private Settings? _settings;
+    private ContactDialog? _contact;
 
     public event Action? ThemeChanged;
 
@@ -38,8 +40,10 @@ public sealed partial class SettingsView : UserControl
         open.Click += (_, _) => Explorer.Open(AppPaths.Root);
         Section("Data", Text("DataBody"), open);
 
+        var contact = new Button { Content = Texts.Get("Contact") };
+        contact.Click += OnContact;
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "";
-        Section("About", new TextBlock { Text = Texts.Format("Version", version), Style = Styled("BodyText"), IsTextSelectionEnabled = true }, Text("AboutBody"),
+        Section("About", new TextBlock { Text = Texts.Format("Version", version), Style = Styled("BodyText"), IsTextSelectionEnabled = true }, Text("AboutBody"), contact,
             new HyperlinkButton { Content = Texts.Get("SourceCode"), NavigateUri = new Uri("https://github.com/h4kimmm/lumen"), Padding = new Thickness(0, 4, 0, 4) });
     }
 
@@ -47,6 +51,19 @@ public sealed partial class SettingsView : UserControl
     {
         _settings = settings;
         _theme.SelectedIndex = Array.IndexOf(Themes, settings.Theme);
+    }
+
+    private async void OnContact(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            // La stessa finestra ogni volta: chi la chiude ritrova il testo.
+            _contact ??= new ContactDialog { XamlRoot = XamlRoot };
+            // Le finestre di dialogo non ereditano il tema scelto nelle impostazioni.
+            _contact.RequestedTheme = ActualTheme;
+            await _contact.ShowAsync();
+        }
+        catch (Exception error) { Log.Write(error); }
     }
 
     private void Section(string title, params UIElement[] content)
