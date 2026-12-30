@@ -1,3 +1,4 @@
+using Lumen.App.Dialogs;
 using Lumen.App.Services;
 using Lumen.Core.Data;
 using Lumen.Core.Layout;
@@ -19,6 +20,7 @@ public sealed partial class MainWindow : Window
     private Dictionary<long, string> _folders = [];
     private string _sidebarState = "";
     private bool _refreshing, _refreshAgain;
+    private ContactDialog? _contact;
 
     public MainWindow()
     {
@@ -36,6 +38,8 @@ public sealed partial class MainWindow : Window
 
         AutomationProperties.SetName(AddButton, Texts.Get("AddFolder"));
         ToolTipService.SetToolTip(AddButton, Texts.Get("AddFolder"));
+        ContactLabel.Text = Texts.Get("Contact");
+        AutomationProperties.SetName(ContactButton, Texts.Get("Contact"));
 
         Gallery.LayoutChanged += () => Timeline.SetMonths(TimelineScale.Build(Gallery.Layout), Gallery.Offset);
         Gallery.Scrolled += Timeline.SetOffset;
@@ -199,6 +203,16 @@ public sealed partial class MainWindow : Window
             if (_library.AddFolder(picked.Path) == FolderAddStatus.AlreadyIncluded)
                 await Dialog(Texts.Get("FolderAlreadyIncluded"), picked.Path).ShowAsync();
             Refresh();
+        }
+        catch (Exception error) { Log.Write(error); }
+    }
+
+    private async void OnContact(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            _contact ??= new ContactDialog { XamlRoot = Root.XamlRoot };
+            await _contact.ShowAsync();
         }
         catch (Exception error) { Log.Write(error); }
     }

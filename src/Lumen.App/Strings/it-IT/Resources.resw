@@ -26,4 +26,21 @@
   <data name="PhotoCountMany"><value>{0} foto</value></data>
   <data name="TimelineMonth"><value>{0}, {1}</value></data>
   <data name="OpenFailed"><value>LUMEN non riesce ad aprire la libreria</value></data>
+  <data name="Contact"><value>Scrivi a LUMEN</value></data>
+  <data name="ContactNote"><value>LUMEN prepara un'email per {0} e la apre nel tuo programma di posta: la invii tu da lì. In fondo aggiunge la versione di LUMEN e di Windows.</value></data>
+  <data name="ContactTopic.Header"><value>Argomento</value></data>
+  <data name="ContactTopicQuestion.Content"><value>Domanda</value></data>
+  <data name="ContactTopicProblem.Content"><value>Problema</value></data>
+  <data name="ContactTopicIdea.Content"><value>Idea</value></data>
+  <data name="ContactMessage.Header"><value>Messaggio</value></data>
+  <data name="ContactName.Header"><value>Nome (facoltativo)</value></data>
+  <data name="ContactOpenMail"><value>Apri nella posta</value></data>
+  <data name="ContactCopy"><value>Copia messaggio</value></data>
+  <data name="ContactEmpty"><value>Scrivi il messaggio prima di continuare.</value></data>
+  <data name="ContactOpened"><value>L'email è pronta nel programma di posta. Inviala da lì.</value></data>
+  <data name="ContactCopied"><value>Messaggio copiato. Incollalo in un'email a {0}.</value></data>
+  <data name="ContactNoMail"><value>Nessun programma di posta si è aperto. Copia il messaggio e invialo a {0}.</value></data>
+  <data name="ContactTooLong"><value>Il messaggio è troppo lungo per il programma di posta. Accorcialo, oppure copialo e invialo a {0}.</value></data>
+  <data name="ContactCopyFailed"><value>Copia non riuscita. Riprova tra un momento.</value></data>
+  <data name="Close"><value>Chiudi</value></data>
 </root>

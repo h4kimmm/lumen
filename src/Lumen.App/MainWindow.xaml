@@ -18,7 +18,7 @@
         <Grid x:Name="DragArea" Grid.ColumnSpan="2" Background="Transparent" />
         <TextBlock Text="Lumen" Style="{StaticResource BodyText}" FontSize="17" FontWeight="SemiBold" Margin="22,18,0,0" IsHitTestVisible="False" />
 
-        <ListView x:Name="Sidebar" Grid.Row="1" Margin="12,0,12,14" SelectionMode="Single" SelectionChanged="OnSidebarChanged">
+        <ListView x:Name="Sidebar" Grid.Row="1" Margin="12,0,12,62" SelectionMode="Single" SelectionChanged="OnSidebarChanged">
             <ListView.Resources>
                 <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="Transparent" />
             </ListView.Resources>
@@ -34,6 +34,13 @@
                 </Style>
             </ListView.ItemContainerStyle>
         </ListView>
+        <Button x:Name="ContactButton" Grid.Row="1" Height="36" Padding="10,0" Margin="12,0,12,14" VerticalAlignment="Bottom" HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" Click="OnContact">
+            <StackPanel Orientation="Horizontal" Spacing="11">
+                <FontIcon Glyph="&#xE715;" FontSize="16" />
+                <TextBlock x:Name="ContactLabel" Style="{StaticResource BodyText}" VerticalAlignment="Center" />
+            </StackPanel>
+        </Button>
 
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="28,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left" IsHitTestVisible="False">
             <TextBlock x:Name="Count" Style="{StaticResource QuietText}" VerticalAlignment="Center" />
