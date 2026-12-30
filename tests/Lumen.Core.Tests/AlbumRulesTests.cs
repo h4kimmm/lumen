@@ -4,6 +4,7 @@ namespace Lumen.Core.Tests;
 
 public sealed class AlbumRulesTests : IDisposable
 {
+    private static readonly string Heif = Path.Combine("mare", "c.heif");
     private readonly TempDirectory _dir = new();
     private readonly LibraryDatabase _db;
     private readonly long _folder;
@@ -31,7 +32,7 @@ public sealed class AlbumRulesTests : IDisposable
     {
         var a = Add("a.jpg", new(2026, 8, 22));
         var b = Add("b.PNG", new(2026, 7, 31, 23, 59, 0), 300, 400);
-        Add(Path.Combine("mare", "c.heif"), new(2025, 8, 1), 200, 200);
+        Add(Heif, new(2025, 8, 1), 200, 200);
         _db.SetFavorite(b, true);
         var tag = _db.CreateTag("Natura", 0);
         _db.SetTag(tag, [a], true);
@@ -42,12 +43,12 @@ public sealed class AlbumRulesTests : IDisposable
         Assert.Equal(["b.PNG"], Match(true, new AlbumRule(RuleKind.Date, "2026-07-31")));
         Assert.Equal(["a.jpg"], Match(true, new AlbumRule(RuleKind.Shape, "landscape")));
         Assert.Equal(["b.PNG"], Match(true, new AlbumRule(RuleKind.Shape, "portrait")));
-        Assert.Equal(["mare/c.heif"], Match(true, new AlbumRule(RuleKind.Shape, "square")));
-        Assert.Equal(["mare/c.heif"], Match(true, new AlbumRule(RuleKind.Folder, $"{_folder}|mare")));
+        Assert.Equal([Heif], Match(true, new AlbumRule(RuleKind.Shape, "square")));
+        Assert.Equal([Heif], Match(true, new AlbumRule(RuleKind.Folder, $"{_folder}|mare")));
         Assert.Equal(3, Match(true, new AlbumRule(RuleKind.Folder, $"{_folder}|")).Length);
         Assert.Equal(["b.PNG"], Match(true, new AlbumRule(RuleKind.Favorite, "")));
         Assert.Equal(["b.PNG"], Match(true, new AlbumRule(RuleKind.Format, "png")));
-        Assert.Equal(["mare/c.heif"], Match(true, new AlbumRule(RuleKind.Format, "heic")));
+        Assert.Equal([Heif], Match(true, new AlbumRule(RuleKind.Format, "heic")));
 
         _db.Rotate([a]);
         Assert.Equal(["a.jpg", "b.PNG"], Match(true, new AlbumRule(RuleKind.Shape, "portrait")));

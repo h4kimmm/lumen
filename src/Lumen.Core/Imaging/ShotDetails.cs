@@ -29,7 +29,7 @@ public sealed record ShotDetails(string? Camera, string? Lens, double? FocalLeng
         double? Number(int tag)
         {
             foreach (var d in details)
-                if (d.TryGetDouble(tag, out var value) && double.IsFinite(value) && value > 0) return value;
+                if (d.TryGetDouble(tag, out var value) && double.IsFinite(value) && value > 0) return Math.Round(value, 6);
             return null;
         }
     }
