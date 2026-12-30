@@ -14,6 +14,7 @@ public static class Texts
     public static string Month(DateOnly date) => Capital(date.ToString("MMMM yyyy", Italian));
     public static string Day(DateOnly date) => Capital(date.ToString("dddd d", Italian));
     public static string Moment(DateTime time) => time.ToString("d MMM yyyy, HH:mm", Italian);
+    public static string Chosen(int count) => count == 1 ? Get("ChosenOne") : Format("Chosen", Number(count));
     public static string Deleted(DateTime time) => (DateTime.Today - time.Date).Days switch
     {
         0 => Get("DeletedToday"),

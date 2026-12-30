@@ -267,7 +267,7 @@ public sealed partial class GalleryView : UserControl
         _chosen = null;
         foreach (var cell in _cells.Values) cell.SetSelected(cell.Photo is { } photo && _selection.Contains(photo.Id));
         var text = PhotoCell.Describe(_photos[index]);
-        Announce(_selection.Count > 1 ? $"{text}. {Texts.Format("Chosen", Texts.Number(_selection.Count))}" : text);
+        Announce(_selection.Count > 1 ? $"{text}. {Texts.Chosen(_selection.Count)}" : text);
         if (reveal) Reveal(index);
         SelectionChanged?.Invoke();
     }

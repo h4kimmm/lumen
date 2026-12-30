@@ -43,7 +43,7 @@ public sealed partial class BinView : UserControl
     private void Count()
     {
         var text = Texts.Format("InBin", Texts.Photos(_items.Count));
-        _status.Text = _grid.SelectedItems.Count == 0 ? text : $"{text}, {Texts.Format("Chosen", Texts.Number(_grid.SelectedItems.Count))}";
+        _status.Text = _grid.SelectedItems.Count == 0 ? text : $"{text}, {Texts.Chosen(_grid.SelectedItems.Count)}";
     }
 
     private static StackPanel Card(BinItem item, ThumbnailStore thumbnails)
@@ -60,7 +60,7 @@ public sealed partial class BinView : UserControl
         }
         var name = Path.GetFileName(item.File.FullPath);
         var when = Texts.Deleted(item.Place.DeletedAt.ToLocalTime());
-        var card = new StackPanel { Tag = item, Width = CardWidth, Margin = new Thickness(0, 0, 12, 14) };
+        var card = new StackPanel { Tag = item, Width = CardWidth, Margin = new Thickness(8) };
         card.Children.Add(frame);
         card.Children.Add(new TextBlock { Text = name, Style = Styled("DayText"), FontSize = 13, Margin = new Thickness(0, 8, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
         card.Children.Add(new TextBlock { Text = when, Style = Styled("QuietText") });

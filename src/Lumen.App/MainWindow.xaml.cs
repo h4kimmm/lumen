@@ -150,7 +150,8 @@ public sealed partial class MainWindow : Window
         GalleryArea.Visibility = InspectorButton.Visibility = Visibility.Collapsed;
         var bin = place == Place.Bin ? await Task.Run(() => RecycleBin.Find(_library!.Data.Deleted())) : [];
         if (place != _destination.Place) return;
-        Count.Text = place == Place.Bin ? Texts.Get("BinBody") : "";
+        Count.Text = "";
+        PageNote.Text = Texts.Get("BinBody");
         var count = place switch { Place.Tags => data.Tags.Count, Place.Albums => data.Albums.Count, Place.Bin => bin.Count, _ => 1 };
         switch (place)
         {
@@ -169,6 +170,8 @@ public sealed partial class MainWindow : Window
     {
         foreach (var (page, element) in new (Place, UIElement)[] { (Place.Tags, Tags), (Place.Albums, Albums), (Place.Bin, Bin), (Place.Bin, BinActions), (Place.Settings, SettingsPage) })
             element.Visibility = page == place ? Visibility.Visible : Visibility.Collapsed;
+        PageNote.Visibility = place == Place.Bin ? Visibility.Visible : Visibility.Collapsed;
+        PageHeader.Margin = new Thickness(0, 0, place == Place.Bin ? 300 : 56, 0);
     }
 
     private void Show(IReadOnlyList<PhotoItem> photos, SidebarData data)
@@ -266,6 +269,6 @@ public sealed partial class MainWindow : Window
         EmptyButton.Visibility = canAdd ? Visibility.Visible : Visibility.Collapsed;
         Empty.Visibility = Visibility.Visible;
         // Resta misurata, così la griglia è pronta appena arriva la prima foto.
-        GalleryArea.Visibility = Visibility.Visible;
+        GalleryArea.Visibility = _destination.IsList && _search.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 }

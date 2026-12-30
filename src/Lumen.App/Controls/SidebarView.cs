@@ -87,12 +87,14 @@ public sealed partial class SidebarView : UserControl
             return;
         }
         var focused = _rows.FirstOrDefault(r => r.Value.FocusState != FocusState.Unfocused);
+        // Tolta dalla finestra, la voce non ricorda più come aveva ricevuto il focus.
+        var state = focused.Value?.FocusState ?? FocusState.Programmatic;
         _shown = entries;
         _rows.Clear();
         _list.Children.Clear();
         foreach (var entry in entries) _list.Children.Add(entry.Heading is null ? Row(entry) : Heading(entry));
         SetActive(_active);
-        if (focused.Key is not null && _rows.TryGetValue(focused.Key, out var again)) again.Focus(focused.Value.FocusState);
+        if (focused.Key is not null && _rows.TryGetValue(focused.Key, out var again)) again.Focus(state);
     }
 
     private IEnumerable<Entry> Entries(SidebarData data)

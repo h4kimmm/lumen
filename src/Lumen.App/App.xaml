@@ -8,6 +8,14 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
                 <ResourceDictionary Source="Theme.xaml" />
             </ResourceDictionary.MergedDictionaries>
+            <!-- Pulsanti, cursori e caselle usano il blu di LUMEN, non il colore scelto in Windows. -->
+            <Color x:Key="SystemAccentColor">#477DD4</Color>
+            <Color x:Key="SystemAccentColorLight1">#5589DC</Color>
+            <Color x:Key="SystemAccentColorLight2">#6395E8</Color>
+            <Color x:Key="SystemAccentColorLight3">#8DB3F0</Color>
+            <Color x:Key="SystemAccentColorDark1">#3A6DBF</Color>
+            <Color x:Key="SystemAccentColorDark2">#2F62B5</Color>
+            <Color x:Key="SystemAccentColorDark3">#234B8C</Color>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

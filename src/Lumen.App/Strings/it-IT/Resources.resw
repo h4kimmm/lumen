@@ -104,12 +104,12 @@
   <data name="EmptyTagBody"><value>Nessuna foto ha questo tag.</value></data>
   <data name="NoAlbumsTitle"><value>Ancora nessun album</value></data>
   <data name="NoAlbumsBody"><value>Creane uno con il pulsante + accanto ad Album.</value></data>
-  <data name="Chosen"><value>{0} foto scelte</value></data>
+  <data name="Chosen"><value>{0} scelte</value></data>
   <data name="ChosenOf"><value>{0} foto scelte su {1}</value></data>
   <data name="DeletePhotos"><value>Elimina…</value></data>
   <data name="DeletePhotoTitle"><value>Spostare "{0}" nel Cestino?</value></data>
   <data name="DeletePhotosTitle"><value>Spostare {0} foto nel Cestino?</value></data>
-  <data name="DeletePhotosBody"><value>Puoi recuperarle dal Cestino di Windows finché non lo svuoti.</value></data>
+  <data name="DeletePhotosBody"><value>Si può recuperare dal Cestino di Windows finché non lo svuoti.</value></data>
   <data name="DeletePhotosCopies"><value>Alcune foto hanno più copie: vengono spostati {0} file in tutto.</value></data>
   <data name="MoveToBin"><value>Sposta nel Cestino</value></data>
   <data name="ChooseCopiesTitle"><value>Quale copia vuoi eliminare?</value></data>
@@ -167,4 +167,5 @@
   <data name="Square"><value>Quadrata</value></data>
   <data name="SmartHint"><value>{0} adesso. Quelle nuove che rispettano le regole entrano da sole.</value></data>
   <data name="EmptySmartAlbumBody"><value>Nessuna foto rispetta le regole di questo album. Quelle nuove che le rispettano entreranno da sole.</value></data>
+  <data name="ChosenOne"><value>1 scelta</value></data>
 </root>
