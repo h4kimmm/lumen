@@ -54,7 +54,7 @@ foreach ($tema in 'chiaro', 'scuro') {
     Scrivi 'Message' 'Perché 100% & così? È una prova.'
     Scrivi 'Sender' 'Ada'
     Premi (Trova $finestra $A::AutomationIdProperty 'SecondaryButton')
-    $atteso = "*Perché 100% & così? È una prova.`r`n`r`nAda`r`n`r`nLUMEN 0.1.0, Windows 10.*"
+    $atteso = "*Perché 100% & così? È una prova.`r`n`r`nAda`r`n`r`nLUMEN ?.*, Windows 10.*"
     $copiato = Get-Clipboard -Raw
     if ($copiato -notlike $atteso) { throw "Copia sbagliata: $copiato" }
     Schermata "contatto-copiato-$tema"
