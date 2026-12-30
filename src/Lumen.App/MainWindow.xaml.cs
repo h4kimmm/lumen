@@ -190,7 +190,8 @@ public sealed partial class MainWindow : Window
         else if (data.Roots.Count == 0) ShowEmpty(Texts.Get("EmptyTitle"), Texts.Get("EmptyBody"), canAdd: true);
         else if (_search.Length > 0) ShowEmpty(Texts.Get("NoResultsTitle"), Texts.Get("NoResultsBody"), canAdd: false);
         else if (_destination.Place == Place.Favorites) ShowEmpty(Texts.Get("NoFavoritesTitle"), Texts.Get("NoFavoritesBody"), canAdd: false);
-        else if (_destination.Place == Place.Album) ShowEmpty(Texts.Get("EmptyAlbumTitle"), Texts.Get("EmptyAlbumBody"), canAdd: false);
+        else if (_destination.Place == Place.Album) ShowEmpty(Texts.Get("EmptyAlbumTitle"),
+            Texts.Get(data.Albums.Any(a => a.Id == _destination.Id && a.Rules is not null) ? "EmptySmartAlbumBody" : "EmptyAlbumBody"), canAdd: false);
         else if (_destination.Place == Place.Tag) ShowEmpty(Texts.Get("NoPhotosTitle"), Texts.Get("EmptyTagBody"), canAdd: false);
         else if (_library.IsScanning) ShowEmpty(Texts.Get("Scanning"), "", canAdd: false);
         else if (_destination.Place == Place.Recent) ShowEmpty(Texts.Get("NoPhotosTitle"), Texts.Get("NoRecentBody"), canAdd: false);

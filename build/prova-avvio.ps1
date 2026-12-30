@@ -101,6 +101,10 @@ function Interagisci($p) {
   Passo 'pagina-tag' { Tasti '{ENTER}'; Premi 'Tag'; $null = Trova $finestra 'Vacanza, 2 foto' }
   Passo 'foto-del-tag' { Premi 'Vacanza, 2 foto'; $null = Trova $finestra '2 foto' }
   Passo 'tutti-gli-album' { Premi 'Tutti gli album'; $null = Trova $finestra 'Prova, 1 foto' }
+  Passo 'album-intelligente' {
+    Premi 'Nuovo album'; Tasti 'Quadrate'; (Trova $finestra 'Intelligente').GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep 2
+  }
+  Passo 'album-intelligente-creato' { Premi 'Crea'; $null = Trova $finestra 'Quadrate, 2 foto' }
   Passo 'elimina' { Premi 'Foto, 60 foto'; (Trova $finestra 'Griglia delle foto').SetFocus(); Tasti '{END}'; Tasti '{DELETE}'; $null = Trova $finestra 'Sposta nel Cestino' }
   Passo 'eliminata' { Premi 'Sposta nel Cestino'; Start-Sleep 2; $null = Trova $finestra 'Foto, 59 foto' }
   Passo 'cestino' {

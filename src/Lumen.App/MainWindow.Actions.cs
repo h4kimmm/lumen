@@ -51,7 +51,7 @@ public sealed partial class MainWindow
         menu.Items.Add(Item("Rotate", () => { Rotate(photos); return Task.CompletedTask; }));
 
         var albums = new MenuFlyoutSubItem { Text = Texts.Get("AddToAlbum") };
-        foreach (var album in _library.Data.Albums())
+        foreach (var album in _library.Data.Albums().Where(a => a.Rules is null))
         {
             var item = new MenuFlyoutItem { Text = album.Name };
             item.Click += (_, _) => Run(() => { _library.Data.AddToAlbum(album.Id, ids); return Task.CompletedTask; });
@@ -61,7 +61,7 @@ public sealed partial class MainWindow
         albums.Items.Add(Item("NewAlbumMenu", () => CreateAlbumAsync(ids)));
         menu.Items.Add(albums);
         menu.Items.Add(TagMenu(ids));
-        if (_search.Length == 0 && _destination.Place == Place.Album)
+        if (_search.Length == 0 && _destination.Place == Place.Album && _library.Data.Albums().Any(a => a.Id == _destination.Id && a.Rules is null))
         {
             var album = _destination.Id;
             menu.Items.Add(Item("RemoveFromAlbum", () => { _library.Data.RemoveFromAlbum(album, ids); return Task.CompletedTask; }));
@@ -81,16 +81,30 @@ public sealed partial class MainWindow
 
     private async Task CreateAlbumAsync(IReadOnlyList<long> photos)
     {
-        if (await AskNameAsync(Texts.Get("NewAlbum"), Texts.Get("AlbumName"), "", Texts.Get("Create")) is not { } name) return;
-        var album = _library!.Data.CreateAlbum(name);
-        _library.Data.AddToAlbum(album, photos);
+        if (await AskAlbumAsync(null, photos.Count > 0) is not { } made) return;
+        var album = _library!.Data.CreateAlbum(made.Name, made.Rules);
+        if (made.Rules is null) _library.Data.AddToAlbum(album, photos);
         // Chi crea un album vuoto vuole riempirlo; chi parte da una foto resta dov'è.
         if (photos.Count == 0) Go(new(Place.Album, album));
     }
 
     private async Task RenameAlbumAsync(Album album)
     {
-        if (await AskNameAsync(Texts.Get("RenameAlbum"), Texts.Get("AlbumName"), album.Name, Texts.Get("Save")) is { } name) _library!.Data.RenameAlbum(album.Id, name);
+        if (album.Rules is null)
+        {
+            if (await AskNameAsync(Texts.Get("RenameAlbum"), Texts.Get("AlbumName"), album.Name, Texts.Get("Save")) is { } name) _library!.Data.RenameAlbum(album.Id, name);
+            return;
+        }
+        if (await AskAlbumAsync(album, false) is not { Rules: { } rules } made) return;
+        _library!.Data.RenameAlbum(album.Id, made.Name);
+        _library.Data.SetRules(album.Id, rules);
+    }
+
+    private async Task<(string Name, AlbumRules? Rules)?> AskAlbumAsync(Album? album, bool handOnly)
+    {
+        var data = await _library!.LoadSidebarAsync();
+        var photos = await _library.LoadAsync(new());
+        return await new Controls.AlbumDialog(Root.XamlRoot, _library, data, photos.Select(p => p.TakenAt), album, handOnly).AskAsync();
     }
 
     private async Task DeleteAlbumAsync(Album album)

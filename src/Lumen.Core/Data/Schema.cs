@@ -85,9 +85,11 @@ internal static class Schema
         CREATE INDEX photo_tags_photo ON photo_tags(photo_id);
         """,
         // Rotazione: gradi in senso orario, il file originale non viene toccato. Eliminato: quando LUMEN lo ha messo nel Cestino.
+        // Regole: solo per gli album intelligenti.
         """
         ALTER TABLE photos ADD COLUMN rotation INTEGER NOT NULL DEFAULT 0;
         ALTER TABLE files ADD COLUMN deleted_at INTEGER;
+        ALTER TABLE albums ADD COLUMN rules TEXT;
         """,
     ];
 }

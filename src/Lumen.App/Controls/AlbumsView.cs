@@ -51,7 +51,7 @@ public sealed partial class AlbumsView : UserControl
         card.Children.Add(new TextBlock { Text = Texts.Photos(album.Count), Style = Styled("QuietText") });
         AutomationProperties.SetName(card, $"{album.Name}, {Texts.Photos(album.Count)}");
         var menu = new MenuFlyout();
-        Add("Rename", () => Rename?.Invoke(album));
+        Add(album.Rules is null ? "Rename" : "EditAlbumMenu", () => Rename?.Invoke(album));
         Add("DeleteAlbum", () => Delete?.Invoke(album));
         card.ContextFlyout = menu;
         return card;

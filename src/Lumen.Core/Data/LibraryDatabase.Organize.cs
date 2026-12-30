@@ -22,7 +22,15 @@ public sealed partial class LibraryDatabase
         if (filter.AddedSince is { } since) And("p.added_at >= $since", ("$since", since.Ticks));
         if (filter.FolderId is { } folder) And("f.folder_id=$folder", ("$folder", folder));
         if (filter.SubPath is { Length: > 0 } sub) And(Under.Replace("path", "f.path"), ("$prefix", sub + Path.DirectorySeparatorChar));
-        if (filter.AlbumId is { } album) And("p.id IN (SELECT photo_id FROM album_photos WHERE album_id=$album)", ("$album", album));
+        var rules = filter.Rules;
+        if (filter.AlbumId is { } smart)
+            lock (_gate) rules ??= AlbumRules.FromJson(Scalar("SELECT rules FROM albums WHERE id=$a", null, ("$a", smart)) as string);
+        if (rules is not null)
+        {
+            var (condition, values) = rules.Condition();
+            And($"({condition})", [.. values]);
+        }
+        else if (filter.AlbumId is { } album) And("p.id IN (SELECT photo_id FROM album_photos WHERE album_id=$album)", ("$album", album));
         if (filter.TagId is { } tag) And("p.id IN (SELECT photo_id FROM photo_tags WHERE tag_id=$tag)", ("$tag", tag));
         if (filter.CategoryId is { } category)
             And("p.id IN (SELECT photo_id FROM photo_tags JOIN tags t ON t.id=tag_id WHERE t.category_id=$category)", ("$category", category));
@@ -138,20 +146,38 @@ public sealed partial class LibraryDatabase
     public IReadOnlyList<Album> Albums()
     {
         lock (_gate)
-            return Query($"""
+        {
+            var albums = Query($"""
                 SELECT a.id, a.name, (SELECT count(*) FROM album_photos ap WHERE ap.album_id=a.id
                     AND EXISTS (SELECT 1 FROM files f WHERE f.photo_id=ap.photo_id AND {Live})),
                     (SELECT p.rotation || ' ' || p.fingerprint FROM album_photos ap JOIN photos p ON p.id=ap.photo_id JOIN files f ON f.photo_id=p.id
-                     WHERE ap.album_id=a.id AND p.fingerprint IS NOT NULL AND {Live} ORDER BY f.taken_at DESC, p.id DESC LIMIT 1)
+                     WHERE ap.album_id=a.id AND p.fingerprint IS NOT NULL AND {Live} ORDER BY f.taken_at DESC, p.id DESC LIMIT 1), a.rules
                 FROM albums a ORDER BY a.name COLLATE NOCASE, a.id
                 """, r =>
                 {
                     var cover = r.IsDBNull(3) ? null : r.GetString(3).Split(' ', 2);
-                    return new Album(r.GetInt64(0), r.GetString(1), r.GetInt32(2), cover?[1], cover is null ? 0 : int.Parse(cover[0], CultureInfo.InvariantCulture));
+                    return new Album(r.GetInt64(0), r.GetString(1), r.GetInt32(2), cover?[1], cover is null ? 0 : int.Parse(cover[0], CultureInfo.InvariantCulture),
+                        AlbumRules.FromJson(r.IsDBNull(4) ? null : r.GetString(4)));
                 });
+            return [.. albums.Select(a => a.Rules is { } rules ? Matching(a, rules) : a)];
+        }
     }
 
-    public long CreateAlbum(string name) => Insert("INSERT INTO albums(name) VALUES ($n) RETURNING id", ("$n", Name(name)));
+    /// <summary>Numero di foto e copertina di un album intelligente, calcolati adesso.</summary>
+    private Album Matching(Album album, AlbumRules rules)
+    {
+        var (condition, args) = rules.Condition();
+        // Con max() SQLite prende impronta e rotazione dalla riga più recente.
+        return Query($"""
+            SELECT count(DISTINCT p.id), max(iif(p.fingerprint IS NULL, 0, f.taken_at)), p.fingerprint, p.rotation
+            FROM files f JOIN photos p ON p.id=f.photo_id WHERE {Live} AND ({condition})
+            """, r => album with { Count = r.GetInt32(0), Cover = r.IsDBNull(2) ? null : r.GetString(2), CoverRotation = r.IsDBNull(3) ? 0 : r.GetInt32(3) }, [.. args])[0];
+    }
+
+    /// <param name="rules">Solo per un album intelligente.</param>
+    public long CreateAlbum(string name, AlbumRules? rules = null) =>
+        Insert("INSERT INTO albums(name, rules) VALUES ($n, $r) RETURNING id", ("$n", Name(name)), ("$r", rules?.ToJson()));
+    public void SetRules(long album, AlbumRules rules) => Do("UPDATE albums SET rules=$r WHERE id=$id AND rules IS NOT NULL", ("$r", rules.ToJson()), ("$id", album));
     public void RenameAlbum(long id, string name) => Do("UPDATE albums SET name=$n WHERE id=$id", ("$n", Name(name)), ("$id", id));
     public void DeleteAlbum(long id) => Do("DELETE FROM albums WHERE id=$id", ("$id", id));
     public void AddToAlbum(long album, IEnumerable<long> photos) => Each("INSERT OR IGNORE INTO album_photos(album_id, photo_id) VALUES ($a, $x)", photos, ("$a", album));

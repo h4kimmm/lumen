@@ -176,7 +176,7 @@ public sealed partial class SidebarView : UserControl
         if (destination.Place == Place.Album)
         {
             // Il nome può essere cambiato dopo la creazione del menu: l'album si rilegge al momento del clic.
-            Add("Rename", () => { if (Find() is { } a) RenameAlbum?.Invoke(a); });
+            Add(Find()?.Rules is null ? "Rename" : "EditAlbumMenu", () => { if (Find() is { } a) RenameAlbum?.Invoke(a); });
             Add("DeleteAlbum", () => { if (Find() is { } a) DeleteAlbum?.Invoke(a); });
             Album? Find() => _data!.Albums.FirstOrDefault(a => a.Id == destination.Id);
         }
