@@ -1,0 +1,181 @@
+using System.Text;
+using Lumen.Core.Search;
+using Microsoft.Data.Sqlite;
+
+namespace Lumen.Core.Data;
+
+/// <summary>Quali foto mostrare, e come l'utente le ordina: preferiti, album, tag e categorie.</summary>
+public sealed partial class LibraryDatabase
+{
+    // Un file si vede se è sul disco e la sua cartella è ancora nella libreria.
+    private const string Live = "f.missing=0 AND f.folder_id IN (SELECT id FROM folders WHERE removed=0)";
+
+    /// <summary>Le foto che soddisfano il filtro, dalla più recente.</summary>
+    public IReadOnlyList<PhotoItem> Photos(PhotoFilter filter)
+    {
+        var where = new StringBuilder(Live);
+        var args = new List<(string, object?)>();
+        void And(string condition, params (string, object?)[] values) { where.Append(" AND ").Append(condition); args.AddRange(values); }
+
+        if (filter.Favorites) And("p.favorite=1");
+        if (filter.AddedSince is { } since) And("p.added_at >= $since", ("$since", since.Ticks));
+        if (filter.FolderId is { } folder) And("f.folder_id=$folder", ("$folder", folder));
+        if (filter.SubPath is { Length: > 0 } sub) And(Under.Replace("path", "f.path"), ("$prefix", sub + Path.DirectorySeparatorChar));
+        if (filter.AlbumId is { } album) And("p.id IN (SELECT photo_id FROM album_photos WHERE album_id=$album)", ("$album", album));
+        if (filter.TagId is { } tag) And("p.id IN (SELECT photo_id FROM photo_tags WHERE tag_id=$tag)", ("$tag", tag));
+        if (filter.CategoryId is { } category)
+            And("p.id IN (SELECT photo_id FROM photo_tags JOIN tags t ON t.id=tag_id WHERE t.category_id=$category)", ("$category", category));
+        if (filter.Search is { } search)
+        {
+            for (var i = 0; i < search.Words.Count; i++) And(Mentions($"$word{i}"), ($"$word{i}", search.Words[i]));
+            if (search.Date is { } date) DateCondition(date, And);
+        }
+
+        lock (_gate)
+            // Con min() SQLite prende le altre colonne dalla stessa riga: la copia mostrata è la prima già scaricata.
+            // Le copie si contano tutte, anche quelle fuori dalla cartella che si sta guardando.
+            return Query($"""
+                SELECT p.id, f.folder_id, f.path, p.fingerprint, f.taken_at, f.width, f.height, p.favorite, f.cloud_only,
+                    (SELECT count(*) FROM files f WHERE f.photo_id=p.id AND {Live}),
+                    min(f.cloud_only * 1000000000000 + f.id)
+                FROM files f JOIN photos p ON p.id=f.photo_id
+                WHERE {where}
+                GROUP BY p.id
+                ORDER BY f.taken_at DESC, p.id DESC
+                """,
+                r => new PhotoItem(r.GetInt64(0), r.GetInt64(1), r.GetString(2), r.IsDBNull(3) ? null : r.GetString(3),
+                    new DateTime(r.GetInt64(4)), r.GetInt32(5), r.GetInt32(6), r.GetBoolean(7), r.GetBoolean(8), r.GetInt32(9)), [.. args]);
+    }
+
+    private static string Mentions(string word) => $"""
+        (holds(f.path, {word}) OR holds(f.camera_make, {word}) OR holds(f.camera_model, {word})
+         OR p.id IN (SELECT photo_id FROM album_photos JOIN albums a ON a.id=album_id WHERE holds(a.name, {word}))
+         OR p.id IN (SELECT photo_id FROM photo_tags JOIN tags t ON t.id=tag_id LEFT JOIN categories c ON c.id=t.category_id
+                     WHERE holds(t.name, {word}) OR holds(c.name, {word})))
+        """;
+
+    private static void DateCondition(SearchDate date, Action<string, (string, object?)[]> and)
+    {
+        if (date.Year is not { } year)
+        {
+            // Le date sono salvate in unità da 100 nanosecondi dall'anno 1: 621355968000000000 è il 1970.
+            const string unix = "(f.taken_at - 621355968000000000) / 10000000, 'unixepoch'";
+            if (date.Month is { } m) and($"CAST(strftime('%m', {unix}) AS INTEGER)=$month", [("$month", m)]);
+            if (date.Day is { } d) and($"CAST(strftime('%d', {unix}) AS INTEGER)=$day", [("$day", d)]);
+            return;
+        }
+        var from = new DateTime(year, date.Month ?? 1, date.Day ?? 1);
+        var to = date.Day is not null ? from.AddDays(1) : date.Month is not null ? from.AddMonths(1) : from.AddYears(1);
+        var range = "f.taken_at >= $from AND f.taken_at < $to";
+        // Un anno da solo può essere anche parte di un nome, come "Vacanze 2025".
+        if (date.Month is null) and($"(({range}) OR {Mentions("$year")})", [("$from", from.Ticks), ("$to", to.Ticks), ("$year", $"{year}")]);
+        else and(range, [("$from", from.Ticks), ("$to", to.Ticks)]);
+    }
+
+    /// <summary>I file che contengono questa foto.</summary>
+    public IReadOnlyList<PhotoFile> Copies(long photoId)
+    {
+        lock (_gate)
+            return Query($"""
+                SELECT f.id, f.folder_id, d.path, f.path, f.cloud_only FROM files f JOIN folders d ON d.id=f.folder_id
+                WHERE f.photo_id=$p AND {Live} ORDER BY f.cloud_only, f.id
+                """, r => new PhotoFile(r.GetInt64(0), r.GetInt64(1), r.GetString(2), r.GetString(3), r.GetBoolean(4)), ("$p", photoId));
+    }
+
+    /// <summary>Segna i file come assenti subito, senza aspettare la scansione. Se tornano dal Cestino ritrovano tutto.</summary>
+    public void MarkMissing(IEnumerable<long> fileIds) => Each("UPDATE files SET missing=1 WHERE id=$x", fileIds);
+
+    /// <summary>Le cartelle che contengono direttamente almeno una foto.</summary>
+    public IReadOnlyList<(long FolderId, string Directory)> Directories()
+    {
+        List<(long Folder, string Path)> files;
+        lock (_gate) files = Query($"SELECT f.folder_id, f.path FROM files f WHERE {Live}", r => (r.GetInt64(0), r.GetString(1)));
+        return [.. files.Select(f => (f.Folder, Path.GetDirectoryName(f.Path) ?? "")).Distinct()];
+    }
+
+    public void SetFavorite(long id, bool favorite) => SetFavorite([id], favorite);
+    public void SetFavorite(IEnumerable<long> ids, bool favorite) => Each("UPDATE photos SET favorite=$v WHERE id=$x", ids, ("$v", favorite ? 1 : 0));
+
+    public IReadOnlyList<Album> Albums()
+    {
+        lock (_gate)
+            return Query($"""
+                SELECT a.id, a.name, (SELECT count(*) FROM album_photos ap WHERE ap.album_id=a.id
+                    AND EXISTS (SELECT 1 FROM files f WHERE f.photo_id=ap.photo_id AND {Live}))
+                FROM albums a ORDER BY a.name COLLATE NOCASE, a.id
+                """, r => new Album(r.GetInt64(0), r.GetString(1), r.GetInt32(2)));
+    }
+
+    public long CreateAlbum(string name) => Insert("INSERT INTO albums(name) VALUES ($n) RETURNING id", ("$n", Name(name)));
+    public void RenameAlbum(long id, string name) => Do("UPDATE albums SET name=$n WHERE id=$id", ("$n", Name(name)), ("$id", id));
+    public void DeleteAlbum(long id) => Do("DELETE FROM albums WHERE id=$id", ("$id", id));
+    public void AddToAlbum(long album, IEnumerable<long> photos) => Each("INSERT OR IGNORE INTO album_photos(album_id, photo_id) VALUES ($a, $x)", photos, ("$a", album));
+    public void RemoveFromAlbum(long album, IEnumerable<long> photos) => Each("DELETE FROM album_photos WHERE album_id=$a AND photo_id=$x", photos, ("$a", album));
+
+    public IReadOnlyList<Tag> Tags()
+    {
+        lock (_gate)
+            return Query($"""
+                SELECT t.id, t.name, t.color, t.category_id, (SELECT count(*) FROM photo_tags pt WHERE pt.tag_id=t.id
+                    AND EXISTS (SELECT 1 FROM files f WHERE f.photo_id=pt.photo_id AND {Live}))
+                FROM tags t ORDER BY t.name COLLATE NOCASE
+                """, r => new Tag(r.GetInt64(0), r.GetString(1), r.GetInt32(2), r.IsDBNull(3) ? null : r.GetInt64(3), r.GetInt32(4)));
+    }
+
+    /// <summary>Crea il tag, o restituisce quello che ha già questo nome.</summary>
+    public long CreateTag(string name, int color) =>
+        Insert("INSERT INTO tags(name, color) VALUES ($n, $c) ON CONFLICT(name) DO UPDATE SET name=name RETURNING id", ("$n", Name(name)), ("$c", color));
+
+    /// <returns>False se un altro tag ha già questo nome.</returns>
+    public bool UpdateTag(Tag tag) => Unique("UPDATE tags SET name=$n, color=$c, category_id=$cat WHERE id=$id",
+        ("$n", Name(tag.Name)), ("$c", tag.Color), ("$cat", tag.CategoryId), ("$id", tag.Id));
+    public void DeleteTag(long id) => Do("DELETE FROM tags WHERE id=$id", ("$id", id));
+    public void SetTag(long tag, IEnumerable<long> photos, bool on) =>
+        Each(on ? "INSERT OR IGNORE INTO photo_tags(tag_id, photo_id) VALUES ($t, $x)" : "DELETE FROM photo_tags WHERE tag_id=$t AND photo_id=$x", photos, ("$t", tag));
+
+    /// <summary>Per ogni tag presente, su quante di queste foto si trova.</summary>
+    public IReadOnlyDictionary<long, int> TagsOf(IEnumerable<long> photos)
+    {
+        var counts = new Dictionary<long, int>();
+        lock (_gate)
+            foreach (var photo in photos)
+                foreach (var tag in Query("SELECT tag_id FROM photo_tags WHERE photo_id=$p", r => r.GetInt64(0), ("$p", photo)))
+                    counts[tag] = counts.GetValueOrDefault(tag) + 1;
+        return counts;
+    }
+
+    public IReadOnlyList<Category> Categories()
+    {
+        lock (_gate) return Query("SELECT id, name FROM categories ORDER BY name COLLATE NOCASE", r => new Category(r.GetInt64(0), r.GetString(1)));
+    }
+
+    public long CreateCategory(string name) =>
+        Insert("INSERT INTO categories(name) VALUES ($n) ON CONFLICT(name) DO UPDATE SET name=name RETURNING id", ("$n", Name(name)));
+    public bool RenameCategory(long id, string name) => Unique("UPDATE categories SET name=$n WHERE id=$id", ("$n", Name(name)), ("$id", id));
+
+    /// <summary>I tag della categoria restano, senza categoria.</summary>
+    public void DeleteCategory(long id) => Do("DELETE FROM categories WHERE id=$id", ("$id", id));
+
+    private static string Name(string name) =>
+        name.Trim() is { Length: > 0 } trimmed ? trimmed : throw new ArgumentException("Il nome è vuoto.", nameof(name));
+
+    private void Do(string sql, params (string, object?)[] args) { lock (_gate) Run(sql, null, args); }
+    private long Insert(string sql, params (string, object?)[] args) { lock (_gate) return (long)Scalar(sql, null, args)!; }
+
+    private bool Unique(string sql, params (string, object?)[] args)
+    {
+        const int constraint = 19;
+        try { Do(sql, args); return true; }
+        catch (SqliteException e) when (e.SqliteErrorCode == constraint) { return false; }
+    }
+
+    private void Each(string sql, IEnumerable<long> ids, params (string, object?)[] args)
+    {
+        lock (_gate)
+        {
+            using var tx = _db.BeginTransaction();
+            foreach (var id in ids) Run(sql, tx, [.. args, ("$x", id)]);
+            tx.Commit();
+        }
+    }
+}

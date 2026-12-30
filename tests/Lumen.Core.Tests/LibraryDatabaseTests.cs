@@ -15,10 +15,10 @@ public sealed class LibraryDatabaseTests : IDisposable
     {
         var (folder, _) = _db.AddFolder("/foto");
         _db.Apply(Sample.Adding(Sample.Scanned(folder, "a.jpg")));
-        _db.SetFavorite(_db.Timeline()[0].Id, true);
+        _db.SetFavorite(_db.Photos(new())[0].Id, true);
         _db.Dispose();
         _db = LibraryDatabase.Open(_dir.File("lumen.db"));
-        var photo = Assert.Single(_db.Timeline());
+        var photo = Assert.Single(_db.Photos(new()));
         Assert.True(photo.IsFavorite);
         Assert.Equal(Sample.Day, photo.TakenAt);
     }
@@ -28,9 +28,9 @@ public sealed class LibraryDatabaseTests : IDisposable
     {
         var (folder, _) = _db.AddFolder("/foto");
         _db.Apply(Sample.Adding(Sample.Scanned(folder, "old.jpg", "1", Sample.Day.AddYears(-1)), Sample.Scanned(folder, "new.jpg", "2")));
-        Assert.Equal(["new.jpg", "old.jpg"], _db.Timeline().Select(p => p.RelativePath));
-        _db.SetFavorite(_db.Timeline()[1].Id, true);
-        Assert.Equal("old.jpg", Assert.Single(_db.Timeline(favoritesOnly: true)).RelativePath);
+        Assert.Equal(["new.jpg", "old.jpg"], _db.Photos(new()).Select(p => p.RelativePath));
+        _db.SetFavorite(_db.Photos(new())[1].Id, true);
+        Assert.Equal("old.jpg", Assert.Single(_db.Photos(new(Favorites: true))).RelativePath);
     }
 
     [Fact]
@@ -38,12 +38,12 @@ public sealed class LibraryDatabaseTests : IDisposable
     {
         var (folder, _) = _db.AddFolder("/foto");
         _db.Apply(Sample.Adding(Sample.Scanned(folder, "a.jpg")));
-        var id = _db.Timeline()[0].Id;
+        var id = _db.Photos(new())[0].Id;
         _db.SetFavorite(id, true);
         _db.Apply(new ScanChanges([], [], [], [id]));
-        Assert.Empty(_db.Timeline());
+        Assert.Empty(_db.Photos(new()));
         _db.Apply(new ScanChanges([], [(id, Sample.Scanned(folder, "b/a.jpg"))], [], []));
-        var photo = Assert.Single(_db.Timeline());
+        var photo = Assert.Single(_db.Photos(new()));
         Assert.Equal((id, "b/a.jpg", true), (photo.Id, photo.RelativePath, photo.IsFavorite));
     }
 
@@ -54,12 +54,12 @@ public sealed class LibraryDatabaseTests : IDisposable
         Assert.Equal((child, FolderAddStatus.AlreadyIncluded), _db.AddFolder("/foto/mare/2026"));
         Assert.Equal(FolderAddStatus.Added, _db.AddFolder("/foto/mare-altro").Status);
         _db.Apply(Sample.Adding(Sample.Scanned(child, "a.jpg")));
-        _db.SetFavorite(_db.Timeline()[0].Id, true);
+        _db.SetFavorite(_db.Photos(new())[0].Id, true);
 
         var (parent, status) = _db.AddFolder("/foto");
         Assert.Equal(FolderAddStatus.AbsorbedExisting, status);
         Assert.Single(_db.Folders());
-        var photo = Assert.Single(_db.Timeline());
+        var photo = Assert.Single(_db.Photos(new()));
         Assert.Equal((parent, Path.Combine("mare", "a.jpg"), true), (photo.FolderId, photo.RelativePath, photo.IsFavorite));
     }
 

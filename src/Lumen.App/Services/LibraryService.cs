@@ -34,7 +34,7 @@ public sealed class LibraryService : IDisposable
     }
 
     public IReadOnlyList<LibraryFolder> Folders() => _db.Folders();
-    public Task<IReadOnlyList<PhotoItem>> LoadAsync(bool favoritesOnly, long? folderId) => Task.Run(() => _db.Timeline(favoritesOnly, folderId));
+    public Task<IReadOnlyList<PhotoItem>> LoadAsync(PhotoFilter filter) => Task.Run(() => _db.Photos(filter));
     public void SetFavorite(long id, bool favorite) => _db.SetFavorite(id, favorite);
 
     public FolderAddStatus AddFolder(string path)

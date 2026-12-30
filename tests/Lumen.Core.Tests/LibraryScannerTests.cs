@@ -25,7 +25,7 @@ public sealed class LibraryScannerTests : IDisposable
         return new LibraryScanner(_disk, batch).Scan(_db.Folders(), _db.KnownFiles(), c => { _batches++; _db.Apply(c); });
     }
 
-    private PhotoItem Photo(string path) => Assert.Single(_db.Timeline(), p => Slashes(p.RelativePath) == path);
+    private PhotoItem Photo(string path) => Assert.Single(_db.Photos(new()), p => Slashes(p.RelativePath) == path);
     private static string Slashes(string path) => path.Replace('\\', '/');
     private long Favorite(string path) { var id = Photo(path).Id; _db.SetFavorite(id, true); return id; }
     private void AssertKept(long id, string path) { var p = Photo(path); Assert.Equal((id, true), (p.Id, p.IsFavorite)); }
@@ -35,7 +35,7 @@ public sealed class LibraryScannerTests : IDisposable
     {
         _disk.Put("/foto/a.jpg", "a"); _disk.Put("/foto/mare/b.HEIC", "b"); _disk.Put("/foto/note.txt", "x");
         Assert.Equal(2, Scan().Seen);
-        Assert.Equal(["a.jpg", "mare/b.HEIC"], _db.Timeline().Select(p => Slashes(p.RelativePath)).Order());
+        Assert.Equal(["a.jpg", "mare/b.HEIC"], _db.Photos(new()).Select(p => Slashes(p.RelativePath)).Order());
         Scan();
         Assert.Empty(_disk.Opened);
         Assert.Equal(0, _batches);
@@ -47,7 +47,7 @@ public sealed class LibraryScannerTests : IDisposable
         for (var i = 0; i < 10; i++) _disk.Put($"/foto/{i}.jpg", $"{i}");
         Scan(batch: 4);
         Assert.Equal(3, _batches);
-        Assert.Equal(10, _db.Timeline().Count);
+        Assert.Equal(10, _db.Photos(new()).Count);
     }
 
     [Theory, InlineData("/foto/mare/a.jpg", "mare/a.jpg"), InlineData("/foto/tramonto.jpg", "tramonto.jpg")]
@@ -85,23 +85,65 @@ public sealed class LibraryScannerTests : IDisposable
     }
 
     [Fact]
-    public void Copy_is_a_second_photo_and_does_not_steal_the_first()
+    public void Identical_files_are_one_photo_that_survives_until_the_last_copy()
     {
         _disk.Put("/foto/a.jpg", "a"); Scan();
         var id = Favorite("a.jpg");
         _disk.Put("/foto/copia.jpg", "a"); Scan();
         AssertKept(id, "a.jpg");
-        Assert.False(Photo("copia.jpg").IsFavorite);
+        Assert.Equal(2, Photo("a.jpg").Copies);
+        _disk.Files.Remove("/foto/a.jpg"); Scan();
+        AssertKept(id, "copia.jpg");
+        Assert.Equal(1, Photo("copia.jpg").Copies);
     }
 
     [Fact]
-    public void Two_identical_photos_moved_together_match_by_name()
+    public void Two_identical_photos_moved_together_stay_one_photo()
     {
         _disk.Put("/foto/a.jpg", "x"); _disk.Put("/foto/b.jpg", "x"); Scan();
-        var a = Favorite("a.jpg"); var b = Photo("b.jpg").Id;
+        var id = Favorite("a.jpg");
         _disk.Move("/foto/b.jpg", "/foto/n/b.jpg"); _disk.Move("/foto/a.jpg", "/foto/n/a.jpg");
         Scan();
-        Assert.Equal((a, b), (Photo("n/a.jpg").Id, Photo("n/b.jpg").Id));
+        AssertKept(id, "n/a.jpg");
+        Assert.Equal(["n/a.jpg", "n/b.jpg"], _db.Copies(id).Select(c => Slashes(c.RelativePath)).Order());
+    }
+
+    [Fact]
+    public void Editing_one_copy_splits_it_and_both_keep_what_the_user_did()
+    {
+        _disk.Put("/foto/a.jpg", "x"); _disk.Put("/foto/b.jpg", "x"); Scan();
+        var id = Favorite("a.jpg");
+        var album = _db.CreateAlbum("Mare"); _db.AddToAlbum(album, [id]);
+        _disk.Put("/foto/b.jpg", "y", modified: 2); Scan();
+        Assert.Equal(["a.jpg", "b.jpg"], _db.Photos(new(Favorites: true, AlbumId: album)).Select(p => p.RelativePath).Order());
+        // Riportata uguale all'altra, torna a essere la stessa foto.
+        _disk.Put("/foto/b.jpg", "x", modified: 3); Scan();
+        Assert.Equal((id, 2), (Assert.Single(_db.Photos(new())).Id, Photo("a.jpg").Copies));
+    }
+
+    [Theory, InlineData("/foto"), InlineData("/foto/mare"), InlineData("/")]
+    public void Removed_folder_remembers_everything_when_it_returns(string again)
+    {
+        _disk.Put("/foto/mare/a.jpg", "a"); _disk.Put("/foto/mare/nuvola.jpg", "b").Cloud = true; Scan();
+        var tag = _db.CreateTag("Estate", 0);
+        foreach (var photo in _db.Photos(new())) { _db.SetFavorite(photo.Id, true); _db.SetTag(tag, [photo.Id], true); }
+        _db.RemoveFolder(_db.Folders()[0].Id);
+        Assert.Empty(_db.Folders()); Assert.Empty(_db.Photos(new())); Assert.Equal(0, Assert.Single(_db.Tags()).Count);
+        Scan();
+        _db.AddFolder(again); Scan();
+        Assert.Equal(2, _db.Photos(new(Favorites: true, TagId: tag)).Count);
+        Assert.Equal(2, _db.KnownFiles().Count);
+    }
+
+    [Fact]
+    public void Cloud_only_files_are_never_merged_until_their_content_is_known()
+    {
+        var a = _disk.Put("/foto/a.jpg", "x"); var b = _disk.Put("/foto/b.jpg", "x"); a.Cloud = b.Cloud = true;
+        Scan();
+        Assert.Equal(2, _db.Photos(new()).Count);
+        Favorite("b.jpg");
+        a.Cloud = b.Cloud = false; Scan();
+        Assert.Equal((2, true), (Assert.Single(_db.Photos(new())).Copies, _db.Photos(new())[0].IsFavorite));
     }
 
     [Fact]
@@ -110,7 +152,7 @@ public sealed class LibraryScannerTests : IDisposable
         _disk.Put("/foto/a.jpg", "a"); Scan();
         var id = Favorite("a.jpg");
         _disk.Files.Clear(); Scan();
-        Assert.Empty(_db.Timeline());
+        Assert.Empty(_db.Photos(new()));
         Scan();
         Assert.Equal(0, _batches);
         _disk.Put("/foto/ripristinata.jpg", "a", modified: 5); Scan();
@@ -126,7 +168,7 @@ public sealed class LibraryScannerTests : IDisposable
         _disk.Put("/foto/a.jpg", "a"); Scan();
         _disk.Offline.Add("/foto");
         Assert.Equal("/foto", FakeDisk.Key(Assert.Single(Scan().OfflineFolders).Path));
-        Assert.Single(_db.Timeline());
+        Assert.Single(_db.Photos(new()));
     }
 
     [Fact]
@@ -135,7 +177,7 @@ public sealed class LibraryScannerTests : IDisposable
         _disk.Put("/foto/a.jpg", "a"); _disk.Put("/foto/mare/b.jpg", "b"); Scan();
         _disk.UnplugWhenListing = "/foto/mare";
         Assert.Single(Scan().OfflineFolders);
-        Assert.Equal(2, _db.Timeline().Count);
+        Assert.Equal(2, _db.Photos(new()).Count);
     }
 
     [Fact]
@@ -144,7 +186,7 @@ public sealed class LibraryScannerTests : IDisposable
         _disk.Put("/foto/privata/a.jpg", "a"); _disk.Put("/foto/b.jpg", "b"); Scan();
         _disk.Denied.Add("/foto/privata"); _disk.Files.Remove("/foto/b.jpg");
         Assert.Contains("/foto/privata", Scan().Unreadable.Select(FakeDisk.Key));
-        Assert.Equal("privata/a.jpg", Slashes(Assert.Single(_db.Timeline()).RelativePath));
+        Assert.Equal("privata/a.jpg", Slashes(Assert.Single(_db.Photos(new())).RelativePath));
     }
 
     [Fact]
@@ -152,10 +194,10 @@ public sealed class LibraryScannerTests : IDisposable
     {
         _disk.Put("/foto/a.jpg", "a").Locked = true; _disk.Put("/foto/vuota.jpg", ""); _disk.Put("/foto/c.jpg", "c");
         Assert.Equal(2, Scan().Unreadable.Count);
-        Assert.Single(_db.Timeline());
+        Assert.Single(_db.Photos(new()));
         _disk.Files["/foto/a.jpg"].Locked = false;
         Scan();
-        Assert.Equal(2, _db.Timeline().Count);
+        Assert.Equal(2, _db.Photos(new()).Count);
     }
 
     [Fact]

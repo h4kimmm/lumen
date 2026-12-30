@@ -19,7 +19,7 @@
   <data name="FolderOffline"><value>Disco non collegato</value></data>
   <data name="RemoveFolder"><value>Togli dalla libreria</value></data>
   <data name="RemoveFolderTitle"><value>Togliere "{0}" dalla libreria?</value></data>
-  <data name="RemoveFolderBody"><value>I file restano sul disco. I preferiti di questa cartella andranno persi.</value></data>
+  <data name="RemoveFolderBody"><value>I file restano sul disco. Se aggiungi di nuovo la cartella, ritrovi anche i preferiti.</value></data>
   <data name="Cancel"><value>Annulla</value></data>
   <data name="FolderAlreadyIncluded"><value>Questa cartella è già nella libreria.</value></data>
   <data name="PhotoCountOne"><value>1 foto</value></data>

@@ -1,12 +1,12 @@
 using System.Globalization;
+using Lumen.Core.Search;
 using Microsoft.Data.Sqlite;
 
 namespace Lumen.Core.Data;
 
 /// <summary>Il database locale della libreria. I metodi sono sicuri tra thread diversi.</summary>
-public sealed class LibraryDatabase : IDisposable
+public sealed partial class LibraryDatabase : IDisposable
 {
-    private const int SchemaVersion = 1;
     private readonly SqliteConnection _db;
     private readonly Lock _gate = new();
 
@@ -21,7 +21,8 @@ public sealed class LibraryDatabase : IDisposable
             db.Open();
             var library = new LibraryDatabase(db);
             library.Run("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;");
-            library.Migrate();
+            db.CreateFunction("holds", (string? text, string word) => text is not null && SearchQuery.Fold(text).Contains(word, StringComparison.Ordinal), isDeterministic: true);
+            library.Migrate(path);
             return library;
         }
         catch
@@ -31,105 +32,94 @@ public sealed class LibraryDatabase : IDisposable
         }
     }
 
-    private void Migrate()
+    private void Migrate(string path)
     {
         var version = Convert.ToInt32(Scalar("PRAGMA user_version"), CultureInfo.InvariantCulture);
-        if (version > SchemaVersion)
+        if (version > Schema.Steps.Length)
             throw new InvalidOperationException("La libreria è stata creata con una versione più recente di LUMEN.");
-        if (version == SchemaVersion) return;
+        if (version == Schema.Steps.Length) return;
+        if (version > 0)
+        {
+            // Una copia prima di trasformare la libreria: se qualcosa va storto si torna indietro.
+            var copy = $"{path}.v{version}";
+            var temp = copy + ".tmp";
+            File.Delete(temp);
+            Run("VACUUM INTO $t", null, ("$t", temp));
+            File.Move(temp, copy, overwrite: true);
+        }
         using var tx = _db.BeginTransaction();
-        Run("""
-            CREATE TABLE folders (
-                id INTEGER PRIMARY KEY,
-                path TEXT NOT NULL UNIQUE COLLATE NOCASE);
-            CREATE TABLE photos (
-                id INTEGER PRIMARY KEY,
-                folder_id INTEGER NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
-                path TEXT NOT NULL,
-                size INTEGER NOT NULL,
-                modified INTEGER NOT NULL,
-                fingerprint TEXT,
-                cloud_only INTEGER NOT NULL,
-                missing INTEGER NOT NULL DEFAULT 0,
-                taken_at INTEGER NOT NULL,
-                width INTEGER NOT NULL,
-                height INTEGER NOT NULL,
-                camera_make TEXT,
-                camera_model TEXT,
-                favorite INTEGER NOT NULL DEFAULT 0,
-                added_at INTEGER NOT NULL);
-            CREATE INDEX photos_timeline ON photos(missing, taken_at DESC, id DESC);
-            CREATE INDEX photos_folder ON photos(folder_id, path);
-            PRAGMA user_version = 1;
-            """, tx);
+        foreach (var step in Schema.Steps.Skip(version)) Run(step, tx);
+        Run($"PRAGMA user_version = {Schema.Steps.Length}", tx);
         tx.Commit();
     }
 
     public IReadOnlyList<LibraryFolder> Folders()
     {
         lock (_gate)
-            return Query("SELECT id, path FROM folders ORDER BY path", r => new LibraryFolder(r.GetInt64(0), r.GetString(1)));
+            return Query("SELECT id, path FROM folders WHERE removed=0 ORDER BY path", r => new LibraryFolder(r.GetInt64(0), r.GetString(1)));
     }
 
     /// <summary>
     /// Aggiunge una cartella. Se è già compresa in un'altra non cambia nulla; se ne contiene altre,
-    /// le loro foto passano alla nuova senza perdere preferiti e tag.
+    /// le loro foto passano alla nuova. Una cartella tolta in passato, o una sua parte, ritrova preferiti, album e tag.
     /// </summary>
     public (long Id, FolderAddStatus Status) AddFolder(string path)
     {
         path = Normalize(path);
         lock (_gate)
         {
-            var folders = Folders();
-            if (folders.FirstOrDefault(f => Contains(f.Path, path)) is { } parent)
+            var folders = Query("SELECT id, path, removed FROM folders", r => (Id: r.GetInt64(0), Path: r.GetString(1), Removed: r.GetBoolean(2)));
+            if (folders.FirstOrDefault(f => !f.Removed && Contains(f.Path, path)) is { Path: not null } parent)
                 return (parent.Id, FolderAddStatus.AlreadyIncluded);
 
             using var tx = _db.BeginTransaction();
-            var id = (long)Scalar("INSERT INTO folders(path) VALUES ($p) RETURNING id", tx, ("$p", path))!;
-            var children = folders.Where(f => Contains(path, f.Path)).ToList();
+            var same = folders.FirstOrDefault(f => f.Path.Equals(path, StringComparison.OrdinalIgnoreCase));
+            var id = same.Path is not null
+                ? same.Id
+                : (long)Scalar("INSERT INTO folders(path) VALUES ($p) RETURNING id", tx, ("$p", path))!;
+            Run("UPDATE folders SET removed=0 WHERE id=$id", tx, ("$id", id));
+
+            var children = folders.Where(f => f.Id != id && Contains(path, f.Path)).ToList();
             foreach (var child in children)
             {
                 var prefix = Path.GetRelativePath(path, child.Path) + Path.DirectorySeparatorChar;
-                Run("UPDATE photos SET folder_id=$new, path=$prefix || path WHERE folder_id=$old", tx,
+                Run("UPDATE files SET folder_id=$new, path=$prefix || path WHERE folder_id=$old", tx,
                     ("$new", id), ("$prefix", prefix), ("$old", child.Id));
                 Run("DELETE FROM folders WHERE id=$old", tx, ("$old", child.Id));
             }
+            // La cartella nuova può essere una parte di una tolta: ne eredita i file.
+            foreach (var old in folders.Where(f => f.Removed && f.Id != id && Contains(f.Path, path)))
+            {
+                var prefix = Path.GetRelativePath(old.Path, path) + Path.DirectorySeparatorChar;
+                Run($"UPDATE files SET folder_id=$new, path=substr(path, length($prefix) + 1) WHERE folder_id=$old AND {Under}", tx,
+                    ("$new", id), ("$prefix", prefix), ("$old", old.Id));
+            }
             tx.Commit();
-            return (id, children.Count > 0 ? FolderAddStatus.AbsorbedExisting : FolderAddStatus.Added);
+            return (id, children.Any(c => !c.Removed) ? FolderAddStatus.AbsorbedExisting : FolderAddStatus.Added);
         }
     }
 
-    /// <summary>Toglie la cartella dalla libreria. I file sul disco non vengono toccati.</summary>
+    private const string Under = "substr(path, 1, length($prefix)) = $prefix COLLATE NOCASE";
+
+    /// <summary>
+    /// Toglie la cartella dalla libreria. I file sul disco non vengono toccati, e LUMEN ricorda preferiti,
+    /// album e tag nel caso la cartella torni.
+    /// </summary>
     public void RemoveFolder(long id)
     {
-        lock (_gate) Run("DELETE FROM folders WHERE id=$id", null, ("$id", id));
+        lock (_gate) Run("UPDATE folders SET removed=1 WHERE id=$id", null, ("$id", id));
     }
 
     public IReadOnlyList<KnownFile> KnownFiles()
     {
         lock (_gate)
-            return Query("SELECT id, folder_id, path, size, modified, fingerprint, cloud_only, missing FROM photos",
+            return Query("""
+                SELECT f.id, f.folder_id, f.path, f.size, f.modified, p.fingerprint, f.cloud_only, f.missing
+                FROM files f JOIN photos p ON p.id=f.photo_id JOIN folders d ON d.id=f.folder_id
+                WHERE d.removed=0
+                """,
                 r => new KnownFile(r.GetInt64(0), r.GetInt64(1), r.GetString(2), r.GetInt64(3), r.GetInt64(4),
                     r.IsDBNull(5) ? null : r.GetString(5), r.GetBoolean(6), r.GetBoolean(7)));
-    }
-
-    public IReadOnlyList<PhotoItem> Timeline(bool favoritesOnly = false, long? folderId = null)
-    {
-        lock (_gate)
-            return Query("""
-                SELECT id, folder_id, path, fingerprint, taken_at, width, height, favorite, cloud_only
-                FROM photos
-                WHERE missing=0 AND ($fav=0 OR favorite=1) AND ($folder IS NULL OR folder_id=$folder)
-                ORDER BY taken_at DESC, id DESC
-                """,
-                r => new PhotoItem(r.GetInt64(0), r.GetInt64(1), r.GetString(2), r.IsDBNull(3) ? null : r.GetString(3),
-                    new DateTime(r.GetInt64(4)), r.GetInt32(5), r.GetInt32(6), r.GetBoolean(7), r.GetBoolean(8)),
-                ("$fav", favoritesOnly ? 1 : 0), ("$folder", folderId));
-    }
-
-    public void SetFavorite(long id, bool favorite)
-    {
-        lock (_gate) Run("UPDATE photos SET favorite=$f WHERE id=$id", null, ("$f", favorite ? 1 : 0), ("$id", id));
     }
 
     public void Apply(ScanChanges changes)
@@ -140,33 +130,69 @@ public sealed class LibraryDatabase : IDisposable
             // La cartella può essere stata tolta mentre la scansione era in corso.
             var folders = Folders().Select(f => f.Id).ToHashSet();
             using var tx = _db.BeginTransaction();
-            var now = DateTime.UtcNow.Ticks;
             foreach (var p in changes.Added.Where(p => folders.Contains(p.FolderId)))
                 Run("""
-                    INSERT INTO photos(folder_id, path, size, modified, fingerprint, cloud_only, taken_at, width, height, camera_make, camera_model, added_at)
-                    VALUES ($folder, $path, $size, $mod, $fp, $cloud, $taken, $w, $h, $make, $model, $now)
-                    """, tx, [.. Location(p), .. Details(p), ("$now", now)]);
+                    INSERT INTO files(photo_id, folder_id, path, size, modified, cloud_only, taken_at, width, height, camera_make, camera_model)
+                    VALUES ($photo, $folder, $path, $size, $mod, $cloud, $taken, $w, $h, $make, $model)
+                    """, tx, [.. Location(p), .. Details(p), ("$photo", PhotoWith(p.Fingerprint, tx) ?? CreatePhoto(p.Fingerprint, tx))]);
             foreach (var (id, p) in changes.Updated.Where(u => folders.Contains(u.Photo.FolderId)))
+            {
                 Run("""
-                    UPDATE photos SET folder_id=$folder, path=$path, size=$size, modified=$mod, cloud_only=$cloud, missing=0,
-                        fingerprint=$fp, taken_at=$taken, width=$w, height=$h, camera_make=$make, camera_model=$model
+                    UPDATE files SET folder_id=$folder, path=$path, size=$size, modified=$mod, cloud_only=$cloud, missing=0,
+                        taken_at=$taken, width=$w, height=$h, camera_make=$make, camera_model=$model
                     WHERE id=$id
                     """, tx, [.. Location(p), .. Details(p), ("$id", id)]);
+                SetContent(id, p.Fingerprint, tx);
+            }
             foreach (var (id, p) in changes.Relocated.Where(u => folders.Contains(u.Photo.FolderId)))
                 Run("""
-                    UPDATE photos SET folder_id=$folder, path=$path, size=$size, modified=$mod, cloud_only=$cloud, missing=0
+                    UPDATE files SET folder_id=$folder, path=$path, size=$size, modified=$mod, cloud_only=$cloud, missing=0
                     WHERE id=$id
                     """, tx, [.. Location(p), ("$id", id)]);
             foreach (var id in changes.Missing)
-                Run("UPDATE photos SET missing=1 WHERE id=$id", tx, ("$id", id));
+                Run("UPDATE files SET missing=1 WHERE id=$id", tx, ("$id", id));
             tx.Commit();
         }
 
         static (string, object?)[] Location(ScannedPhoto p) =>
             [("$folder", p.FolderId), ("$path", p.RelativePath), ("$size", p.Size), ("$mod", p.ModifiedTicks), ("$cloud", p.IsCloudOnly ? 1 : 0)];
         static (string, object?)[] Details(ScannedPhoto p) =>
-            [("$fp", p.Fingerprint), ("$taken", p.Metadata.TakenAt.Ticks), ("$w", p.Metadata.Width), ("$h", p.Metadata.Height),
+            [("$taken", p.Metadata.TakenAt.Ticks), ("$w", p.Metadata.Width), ("$h", p.Metadata.Height),
              ("$make", p.Metadata.CameraMake), ("$model", p.Metadata.CameraModel)];
+    }
+
+    private long? PhotoWith(string? fingerprint, SqliteTransaction tx) =>
+        fingerprint is null ? null : (long?)Scalar("SELECT id FROM photos WHERE fingerprint=$fp", tx, ("$fp", fingerprint));
+
+    private long CreatePhoto(string? fingerprint, SqliteTransaction tx) =>
+        (long)Scalar("INSERT INTO photos(fingerprint, added_at) VALUES ($fp, $now) RETURNING id", tx, ("$fp", fingerprint), ("$now", DateTime.UtcNow.Ticks))!;
+
+    /// <summary>
+    /// Il contenuto di un file è cambiato. Se aveva copie identiche se ne separa, portando con sé preferito, album e tag;
+    /// se è diventato uguale a un'altra foto si unisce a quella.
+    /// </summary>
+    private void SetContent(long file, string? fingerprint, SqliteTransaction tx)
+    {
+        var old = (long)Scalar("SELECT photo_id FROM files WHERE id=$f", tx, ("$f", file))!;
+        var target = PhotoWith(fingerprint, tx);
+        if (target == old) return;
+        var alone = Scalar("SELECT 1 FROM files WHERE photo_id=$p AND id<>$f", tx, ("$p", old), ("$f", file)) is null;
+        if (target is null && alone)
+        {
+            Run("UPDATE photos SET fingerprint=$fp WHERE id=$p", tx, ("$fp", fingerprint), ("$p", old));
+            return;
+        }
+        var to = target ?? CreatePhoto(fingerprint, tx);
+        Run("""
+            UPDATE photos SET
+                favorite=max(favorite, (SELECT favorite FROM photos WHERE id=$from)),
+                added_at=min(added_at, (SELECT added_at FROM photos WHERE id=$from))
+            WHERE id=$to;
+            INSERT OR IGNORE INTO album_photos(album_id, photo_id) SELECT album_id, $to FROM album_photos WHERE photo_id=$from;
+            INSERT OR IGNORE INTO photo_tags(tag_id, photo_id) SELECT tag_id, $to FROM photo_tags WHERE photo_id=$from;
+            UPDATE files SET photo_id=$to WHERE id=$file;
+            """, tx, ("$from", old), ("$to", to), ("$file", file));
+        if (alone) Run("DELETE FROM photos WHERE id=$p", tx, ("$p", old));
     }
 
     /// <summary>Crea al massimo una copia al giorno e conserva le ultime <paramref name="keep"/>.</summary>

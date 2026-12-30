@@ -87,7 +87,7 @@ public sealed partial class MainWindow : Window
                 var folders = _library.Folders();
                 _folders = folders.ToDictionary(f => f.Id, f => f.Path);
                 BuildSidebar(folders);
-                var photos = await _library.LoadAsync(destination.Place == Place.Favorites, destination.FolderId);
+                var photos = await _library.LoadAsync(new(Favorites: destination.Place == Place.Favorites, FolderId: destination.FolderId));
                 if (destination != _destination) { _refreshAgain = true; continue; }
                 Show(photos, folders.Count);
             } while (_refreshAgain);

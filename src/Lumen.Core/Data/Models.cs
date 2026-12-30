@@ -1,13 +1,36 @@
 using Lumen.Core.Imaging;
+using Lumen.Core.Search;
 
 namespace Lumen.Core.Data;
 
 public sealed record LibraryFolder(long Id, string Path);
 
-/// <summary>Una foto così come la vede l'interfaccia.</summary>
+/// <summary>
+/// Una foto così come la vede l'interfaccia. File identici sono una foto sola: cartella e percorso
+/// indicano la copia mostrata, <paramref name="Copies"/> quante sono in tutto.
+/// </summary>
 public sealed record PhotoItem(
     long Id, long FolderId, string RelativePath, string? Fingerprint,
-    DateTime TakenAt, int Width, int Height, bool IsFavorite, bool IsCloudOnly);
+    DateTime TakenAt, int Width, int Height, bool IsFavorite, bool IsCloudOnly, int Copies = 1);
+
+/// <summary>Uno dei file che contengono la stessa foto.</summary>
+public sealed record PhotoFile(long Id, long FolderId, string FolderPath, string RelativePath, bool IsCloudOnly)
+{
+    public string FullPath => Path.Combine(FolderPath, RelativePath);
+}
+
+public sealed record Album(long Id, string Name, int Count);
+public sealed record Category(long Id, string Name);
+
+/// <param name="Color">Indice nella tavolozza dell'interfaccia, che cambia tra tema chiaro e scuro.</param>
+public sealed record Tag(long Id, string Name, int Color, long? CategoryId, int Count = 0);
+
+/// <summary>Quali foto mostrare. Le condizioni si sommano.</summary>
+/// <param name="SubPath">Sottocartella di <paramref name="FolderId"/>; comprende quelle al suo interno.</param>
+/// <param name="AddedSince">Aggiunte alla libreria da questo momento, in ora universale.</param>
+public sealed record PhotoFilter(
+    bool Favorites = false, DateTime? AddedSince = null, long? FolderId = null, string? SubPath = null,
+    long? AlbumId = null, long? TagId = null, long? CategoryId = null, SearchQuery? Search = null);
 
 /// <summary>Lo stato di un file all'ultima scansione, per capire cosa è cambiato.</summary>
 public sealed record KnownFile(
@@ -18,7 +41,7 @@ public sealed record ScannedPhoto(
     long FolderId, string RelativePath, long Size, long ModifiedTicks,
     string? Fingerprint, bool IsCloudOnly, PhotoMetadata Metadata);
 
-/// <param name="Updated">Foto già note con contenuto o posizione diversi: conservano id, preferiti e tag.</param>
+/// <param name="Updated">Foto già note con contenuto o posizione diversi: conservano preferiti, album e tag.</param>
 /// <param name="Relocated">Foto spostate o cambiate solo nello stato cloud: i metadati già letti restano.</param>
 /// <param name="Missing">Foto non più presenti su un disco che è collegato.</param>
 public sealed record ScanChanges(

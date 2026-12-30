@@ -1,0 +1,88 @@
+namespace Lumen.Core.Data;
+
+/// <summary>Un passo per ogni versione del database. I passi già usciti non si modificano.</summary>
+internal static class Schema
+{
+    public static readonly string[] Steps =
+    [
+        """
+        CREATE TABLE folders (
+            id INTEGER PRIMARY KEY,
+            path TEXT NOT NULL UNIQUE COLLATE NOCASE);
+        CREATE TABLE photos (
+            id INTEGER PRIMARY KEY,
+            folder_id INTEGER NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+            path TEXT NOT NULL,
+            size INTEGER NOT NULL,
+            modified INTEGER NOT NULL,
+            fingerprint TEXT,
+            cloud_only INTEGER NOT NULL,
+            missing INTEGER NOT NULL DEFAULT 0,
+            taken_at INTEGER NOT NULL,
+            width INTEGER NOT NULL,
+            height INTEGER NOT NULL,
+            camera_make TEXT,
+            camera_model TEXT,
+            favorite INTEGER NOT NULL DEFAULT 0,
+            added_at INTEGER NOT NULL);
+        CREATE INDEX photos_timeline ON photos(missing, taken_at DESC, id DESC);
+        CREATE INDEX photos_folder ON photos(folder_id, path);
+        """,
+        // La foto (preferito, album, tag) si separa dai file che la contengono: le copie identiche la condividono.
+        """
+        DROP INDEX photos_timeline;
+        DROP INDEX photos_folder;
+        ALTER TABLE photos RENAME TO old;
+        ALTER TABLE folders ADD COLUMN removed INTEGER NOT NULL DEFAULT 0;
+        CREATE TABLE photos (
+            id INTEGER PRIMARY KEY,
+            fingerprint TEXT UNIQUE,
+            favorite INTEGER NOT NULL DEFAULT 0,
+            added_at INTEGER NOT NULL);
+        CREATE TABLE files (
+            id INTEGER PRIMARY KEY,
+            photo_id INTEGER NOT NULL REFERENCES photos(id),
+            folder_id INTEGER NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+            path TEXT NOT NULL,
+            size INTEGER NOT NULL,
+            modified INTEGER NOT NULL,
+            cloud_only INTEGER NOT NULL,
+            missing INTEGER NOT NULL DEFAULT 0,
+            taken_at INTEGER NOT NULL,
+            width INTEGER NOT NULL,
+            height INTEGER NOT NULL,
+            camera_make TEXT,
+            camera_model TEXT);
+        INSERT INTO photos(id, fingerprint, favorite, added_at)
+            SELECT min(id), fingerprint, max(favorite), min(added_at) FROM old GROUP BY coalesce(fingerprint, '#' || id);
+        INSERT INTO files(id, photo_id, folder_id, path, size, modified, cloud_only, missing, taken_at, width, height, camera_make, camera_model)
+            SELECT o.id, coalesce((SELECT p.id FROM photos p WHERE p.fingerprint = o.fingerprint), o.id),
+                o.folder_id, o.path, o.size, o.modified, o.cloud_only, o.missing, o.taken_at, o.width, o.height, o.camera_make, o.camera_model
+            FROM old o;
+        DROP TABLE old;
+        CREATE INDEX files_photo ON files(photo_id);
+        CREATE INDEX files_folder ON files(folder_id, path);
+        CREATE TABLE albums (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL);
+        CREATE TABLE album_photos (
+            album_id INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+            photo_id INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
+            PRIMARY KEY (album_id, photo_id)) WITHOUT ROWID;
+        CREATE INDEX album_photos_photo ON album_photos(photo_id);
+        CREATE TABLE categories (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL UNIQUE COLLATE NOCASE);
+        CREATE TABLE tags (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            color INTEGER NOT NULL,
+            category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL);
+        CREATE TABLE photo_tags (
+            tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+            photo_id INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
+            PRIMARY KEY (tag_id, photo_id)) WITHOUT ROWID;
+        CREATE INDEX photo_tags_photo ON photo_tags(photo_id);
+        """,
+    ];
+}

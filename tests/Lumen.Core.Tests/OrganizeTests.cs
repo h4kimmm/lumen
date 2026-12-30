@@ -1,0 +1,168 @@
+using System.Diagnostics;
+using Lumen.Core.Data;
+using Lumen.Core.Search;
+using Microsoft.Data.Sqlite;
+
+namespace Lumen.Core.Tests;
+
+public sealed class OrganizeTests : IDisposable
+{
+    private static readonly DateOnly Today = new(2026, 12, 30);
+    private readonly TempDirectory _dir = new();
+    private readonly LibraryDatabase _db;
+    private readonly long _folder;
+
+    public OrganizeTests()
+    {
+        _db = LibraryDatabase.Open(_dir.File("lumen.db"));
+        _folder = _db.AddFolder("/foto").Id;
+    }
+
+    public void Dispose() { _db.Dispose(); _dir.Dispose(); }
+
+    private long Add(string path, DateTime? taken = null, string? model = null)
+    {
+        var photo = Sample.Scanned(_folder, path, "f" + path, taken);
+        _db.Apply(Sample.Adding(photo with { Metadata = photo.Metadata with { CameraModel = model } }));
+        return _db.Photos(new()).Single(p => p.RelativePath == path).Id;
+    }
+
+    private string[] Find(string text) => [.. _db.Photos(new(Search: SearchQuery.Parse(text, Today))).Select(p => p.RelativePath).Order(StringComparer.Ordinal)];
+
+    [Fact]
+    public void Library_of_the_first_version_is_upgraded_and_copied()
+    {
+        var path = _dir.File("vecchia.db");
+        using (var old = new SqliteConnection($"Data Source={path};Pooling=False"))
+        {
+            old.Open();
+            using var c = old.CreateCommand();
+            c.CommandText = Schema.Steps[0] + """
+                PRAGMA user_version=1;
+                INSERT INTO folders VALUES (1, '/foto');
+                INSERT INTO photos VALUES (1,1,'a.jpg',1,1,'x',0,0,9,4,3,NULL,NULL,0,50), (2,1,'copia.jpg',1,1,'x',0,0,9,4,3,NULL,NULL,1,40),
+                    (3,1,'n1.jpg',1,1,NULL,1,0,8,4,3,NULL,NULL,1,30), (4,1,'n2.jpg',1,1,NULL,1,0,7,4,3,NULL,NULL,0,30);
+                """;
+            c.ExecuteNonQuery();
+        }
+        using (var db = LibraryDatabase.Open(path))
+        {
+            Assert.Equal([("a.jpg", true, 2), ("n1.jpg", true, 1), ("n2.jpg", false, 1)], db.Photos(new()).Select(p => (p.RelativePath, p.IsFavorite, p.Copies)));
+            Assert.Equal(4, db.KnownFiles().Count);
+        }
+        using var copy = new SqliteConnection($"Data Source={path}.v1;Pooling=False");
+        copy.Open();
+        using var count = copy.CreateCommand();
+        count.CommandText = "SELECT count(*) FROM photos";
+        Assert.Equal(4L, count.ExecuteScalar());
+    }
+
+    [Fact]
+    public void Photo_can_be_in_many_albums_and_deleting_an_album_keeps_it()
+    {
+        var (a, b) = (Add("a.jpg"), Add("b.jpg"));
+        var (sea, best) = (_db.CreateAlbum("Mare"), _db.CreateAlbum(" Belle "));
+        _db.AddToAlbum(sea, [a, b, a]); _db.AddToAlbum(best, [a]);
+        Assert.Equal([("Belle", 1), ("Mare", 2)], _db.Albums().Select(x => (x.Name, x.Count)));
+        _db.RemoveFromAlbum(sea, [b]);
+        Assert.Equal(a, Assert.Single(_db.Photos(new(AlbumId: sea))).Id);
+        _db.DeleteAlbum(sea);
+        Assert.Equal(2, _db.Photos(new()).Count);
+        Assert.Throws<ArgumentException>(() => _db.CreateAlbum("  "));
+    }
+
+    [Fact]
+    public void Tags_have_unique_names_and_survive_their_category()
+    {
+        var (a, b) = (Add("a.jpg"), Add("b.jpg"));
+        var lisbon = _db.CreateTag("Lisbona", 2);
+        Assert.Equal(lisbon, _db.CreateTag("lisbona", 5));
+        var alps = _db.CreateTag("Alpi", 1);
+        var travel = _db.CreateCategory("Viaggi");
+        Assert.True(_db.UpdateTag(new(lisbon, "Lisbona", 2, travel)));
+        Assert.False(_db.UpdateTag(new(alps, "LISBONA", 1, null)));
+        _db.SetTag(lisbon, [a, b], true); _db.SetTag(alps, [b], true);
+        Assert.Equal(2, _db.Photos(new(CategoryId: travel)).Count);
+        Assert.Equal((2, 1), (_db.TagsOf([a, b])[lisbon], _db.TagsOf([a, b])[alps]));
+        _db.SetTag(lisbon, [a], false);
+        Assert.Equal(b, Assert.Single(_db.Photos(new(TagId: lisbon))).Id);
+        _db.DeleteCategory(travel);
+        Assert.Null(_db.Tags().Single(t => t.Id == lisbon).CategoryId);
+    }
+
+    [Fact]
+    public void Subfolder_shows_its_photos_and_those_below()
+    {
+        string P(params string[] parts) => Path.Combine(parts);
+        Add("a.jpg"); Add(P("Mare", "b.jpg")); Add(P("Mare", "Sera", "c.jpg")); Add(P("Mare nero", "d.jpg"));
+        Assert.Equal(2, _db.Photos(new(FolderId: _folder, SubPath: "mare")).Count);
+        var root = Assert.Single(FolderTree.Build(_db.Folders(), _db.Directories()));
+        Assert.Equal(["Mare", "Mare nero"], root.Children.Select(c => c.Name));
+        Assert.Equal(P("Mare", "Sera"), Assert.Single(root.Children[0].Children).SubPath);
+    }
+
+    [Fact]
+    public void Recent_shows_only_photos_added_after_the_given_time()
+    {
+        Add("a.jpg");
+        Assert.Single(_db.Photos(new(AddedSince: DateTime.UtcNow.AddDays(-30))));
+        Assert.Empty(_db.Photos(new(AddedSince: DateTime.UtcNow.AddMinutes(1))));
+    }
+
+    [Fact]
+    public void Missing_copies_disappear_at_once()
+    {
+        var id = Add("a.jpg");
+        _db.MarkMissing(_db.Copies(id).Select(c => c.Id));
+        Assert.Empty(_db.Photos(new()));
+    }
+
+    [Fact]
+    public void Search_reads_names_albums_tags_camera_and_dates()
+    {
+        var sea = Add("IMG_1.jpg", new(2025, 8, 22, 9, 0, 0), "Pixel 9");
+        Add("Città.jpg", new(2025, 9, 1)); Add("vacanze 2025.jpg", new(2024, 8, 1));
+        _db.AddToAlbum(_db.CreateAlbum("Mare d'estate"), [sea]);
+        var tag = _db.CreateTag("Lisbona", 0); _db.SetTag(tag, [sea], true);
+        _db.UpdateTag(new(tag, "Lisbona", 0, _db.CreateCategory("Viaggi")));
+
+        foreach (var text in new[] { "mare", "LISBONA", "viaggi", "pixel", "mare agosto 2025", "foto al mare di agosto", "22 agosto 2025", "22/8/2025", "2025-08", "22 agosto", "mare lisbona" })
+            Assert.Equal(["IMG_1.jpg"], Find(text));
+        Assert.Equal(["Città.jpg"], Find("citta"));
+        Assert.Equal(["IMG_1.jpg", "vacanze 2025.jpg"], Find("agosto"));
+        Assert.Equal(3, Find("2025").Length);
+        Assert.Empty(Find("mare settembre"));
+        Assert.Empty(Find("mare montagna"));
+        Assert.Empty(Find("oggi"));
+    }
+
+    [Theory]
+    [InlineData("31/02/2025", null, null, null, 1)]
+    [InlineData("ieri", 2026, 12, 29, 0)]
+    [InlineData("img_2044 2044", null, null, null, 2)]
+    [InlineData("maggio", null, 5, null, 0)]
+    [InlineData("40 maggio 2020", 2020, 5, null, 1)]
+    [InlineData("  ", null, null, null, 0)]
+    public void Dates_are_recognised_only_when_they_make_sense(string text, int? year, int? month, int? day, int words)
+    {
+        var query = SearchQuery.Parse(text, Today);
+        Assert.Equal((year, month, day), (query.Date?.Year, query.Date?.Month, query.Date?.Day));
+        Assert.Equal(words, query.Words.Count);
+    }
+
+    [Fact]
+    public void Fifty_thousand_photos_are_listed_and_searched_quickly()
+    {
+        _db.Apply(Sample.Adding([.. Enumerable.Range(0, 50_000).Select(i => Sample.Scanned(_folder, Path.Combine($"Cartella {i / 200}", $"IMG_{i}.jpg"), $"f{i}", Sample.Day.AddHours(-i)))]));
+        _db.Photos(new());
+        var clock = Stopwatch.StartNew();
+        Assert.Equal(50_000, _db.Photos(new()).Count);
+        var list = clock.ElapsedMilliseconds; clock.Restart();
+        Assert.NotEmpty(Find("img_4999 cartella"));
+        var search = clock.ElapsedMilliseconds; clock.Restart();
+        _db.Directories();
+        // Larghi rispetto agli obiettivi: le macchine di prova sono lente. I valori veri si misurano sul PC.
+        Assert.True(list < 1500 && search < 1500 && clock.ElapsedMilliseconds < 1500, $"elenco {list} ms, ricerca {search} ms, cartelle {clock.ElapsedMilliseconds} ms");
+        Console.WriteLine($"MISURA elenco {list} ms, ricerca {search} ms, cartelle {clock.ElapsedMilliseconds} ms");
+    }
+}
