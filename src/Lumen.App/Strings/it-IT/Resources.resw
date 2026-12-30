@@ -105,7 +105,6 @@
   <data name="NoAlbumsTitle"><value>Ancora nessun album</value></data>
   <data name="NoAlbumsBody"><value>Creane uno con il pulsante + accanto ad Album.</value></data>
   <data name="Chosen"><value>{0} scelte</value></data>
-  <data name="ChosenOf"><value>{0} foto scelte su {1}</value></data>
   <data name="DeletePhotos"><value>Elimina…</value></data>
   <data name="DeletePhotoTitle"><value>Spostare "{0}" nel Cestino?</value></data>
   <data name="DeletePhotosTitle"><value>Spostare {0} foto nel Cestino?</value></data>
@@ -168,5 +167,36 @@
   <data name="SmartHint"><value>{0} adesso. Quelle nuove che rispettano le regole entrano da sole.</value></data>
   <data name="EmptySmartAlbumBody"><value>Nessuna foto rispetta le regole di questo album. Quelle nuove che le rispettano entreranno da sole.</value></data>
   <data name="ChosenOne"><value>1 scelta</value></data>
+<<<<<<< HEAD
 
+=======
+  <data name="Shot"><value>Scatto</value></data>
+  <data name="Camera"><value>Fotocamera</value></data>
+  <data name="Lens"><value>Obiettivo</value></data>
+  <data name="Focal"><value>Focale</value></data>
+  <data name="Aperture"><value>Apertura</value></data>
+  <data name="Exposure"><value>Tempo</value></data>
+  <data name="Copies"><value>{0} copie</value></data>
+  <data name="ChangeTags"><value>Cambia i tag</value></data>
+  <data name="AddTo"><value>Aggiungi a "{0}"</value></data>
+  <data name="SizeLabel.Text"><value>Grandezza</value></data>
+  <data name="SizeSlider.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name"><value>Grandezza delle foto</value></data>
+>>>>>>> origin/main
+  <data name="Contact"><value>Scrivi a LUMEN</value></data>
+  <data name="ContactNote"><value>LUMEN prepara un'email per {0} e la apre nel tuo programma di posta: la invii tu da lì. In fondo aggiunge la versione di LUMEN e di Windows.</value></data>
+  <data name="ContactTopic.Header"><value>Argomento</value></data>
+  <data name="ContactTopicQuestion.Content"><value>Domanda</value></data>
+  <data name="ContactTopicProblem.Content"><value>Problema</value></data>
+  <data name="ContactTopicIdea.Content"><value>Idea</value></data>
+  <data name="ContactMessage.Header"><value>Messaggio</value></data>
+  <data name="ContactName.Header"><value>Nome (facoltativo)</value></data>
+  <data name="ContactOpenMail"><value>Apri nella posta</value></data>
+  <data name="ContactCopy"><value>Copia messaggio</value></data>
+  <data name="ContactEmpty"><value>Scrivi il messaggio prima di continuare.</value></data>
+  <data name="ContactOpened"><value>Completa l'invio nel programma di posta. Se non si è aperto, copia il messaggio e invialo a {0}.</value></data>
+  <data name="ContactCopied"><value>Messaggio copiato. Incollalo in un'email a {0}.</value></data>
+  <data name="ContactNoMail"><value>Nessun programma di posta si è aperto. Copia il messaggio e invialo a {0}.</value></data>
+  <data name="ContactTooLong"><value>Il messaggio è troppo lungo per il programma di posta. Accorcialo, oppure copialo e invialo a {0}.</value></data>
+  <data name="ContactCopyFailed"><value>Copia non riuscita. Riprova tra un momento.</value></data>
+  <data name="Close"><value>Chiudi</value></data>
 </root>

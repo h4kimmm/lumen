@@ -85,7 +85,9 @@ public sealed partial class MainWindow
         var album = _library!.Data.CreateAlbum(made.Name, made.Rules);
         if (made.Rules is null) _library.Data.AddToAlbum(album, photos);
         // Chi crea un album vuoto vuole riempirlo; chi parte da una foto resta dov'è.
-        if (photos.Count == 0) Go(new(Place.Album, album));
+        if (photos.Count > 0) return;
+        _focusGallery = true;
+        Go(new(Place.Album, album));
     }
 
     private async Task RenameAlbumAsync(Album album)

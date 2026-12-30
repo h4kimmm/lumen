@@ -73,6 +73,6 @@ public static class MetadataReader
         }
     }
 
-    private static string? Clean(string? value) =>
+    internal static string? Clean(string? value) =>
         string.IsNullOrWhiteSpace(value?.Trim('\0', ' ')) ? null : value.Trim('\0', ' ');
 }

@@ -34,6 +34,10 @@ jobs:
       - name: Prova di avvio
         shell: pwsh
         run: ./build/prova-avvio.ps1 -Exe (Resolve-Path artifacts/app/Lumen.exe) -Out artifacts/schermate
+      - name: Prova del modulo di contatto
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: ./build/prova-contatto.ps1 -Exe (Resolve-Path artifacts/app/Lumen.exe) -Out artifacts/schermate
       - name: Installer
         shell: pwsh
         run: |

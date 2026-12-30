@@ -19,7 +19,7 @@ public sealed partial class SidebarView : UserControl
         FolderGlyph = "\uE8B7", OfflineGlyph = "\uE8CD", AddGlyph = "\uE710";
 
     private sealed record Entry(string? Heading, Destination? Destination, string Glyph, string Name, int Count,
-        int Level = 0, bool? Expanded = null, bool Offline = false, string? ToolTip = null, string? Cover = null, int CoverRotation = 0);
+        int Level = 0, bool? Expanded = null, bool Offline = false, string? ToolTip = null, string? Cover = null, int CoverRotation = 0, bool TakesPhotos = false);
 
     private readonly StackPanel _list = new() { Padding = new Thickness(12, 2, 12, 12), TabFocusNavigation = KeyboardNavigationMode.Once, XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Enabled };
     private readonly Dictionary<Destination, SidebarRow> _rows = [];
@@ -35,6 +35,8 @@ public sealed partial class SidebarView : UserControl
     public event Action? AddAlbum, AddFolder;
     public event Action<Album>? RenameAlbum, DeleteAlbum;
     public event Action<LibraryFolder>? RemoveFolder;
+    /// <summary>Foto trascinate su un album.</summary>
+    public event Action<long, long[]>? PhotosDropped;
 
     public SidebarView()
     {
@@ -104,7 +106,7 @@ public sealed partial class SidebarView : UserControl
         yield return new(null, new(Place.Recent), ClockGlyph, Texts.Get("Recent"), data.Counts.Recent, ToolTip: Texts.Format("RecentHint", Destination.RecentDays));
         yield return new(null, new(Place.Tags), "\uE8EC", Texts.Get("Tags"), 0);
         yield return new("AlbumsSection", null, "", Texts.Get("AlbumsSection"), 0);
-        foreach (var album in data.Albums) yield return new(null, new(Place.Album, album.Id), AlbumGlyph, album.Name, album.Count, Cover: album.Cover, CoverRotation: album.CoverRotation);
+        foreach (var album in data.Albums) yield return new(null, new(Place.Album, album.Id), AlbumGlyph, album.Name, album.Count, Cover: album.Cover, CoverRotation: album.CoverRotation, TakesPhotos: album.Rules is null);
         if (data.Albums.Count > 0) yield return new(null, new(Place.Albums), "\uE8A9", Texts.Get("AllAlbums"), 0);
         yield return new("FoldersSection", null, "", Texts.Get("FoldersSection"), 0);
         foreach (var folder in data.Folders)
@@ -161,6 +163,25 @@ public sealed partial class SidebarView : UserControl
             e.Handled = true;
             Expand(destination, !open);
         };
+        if (entry.TakesPhotos)
+        {
+            row.AllowDrop = true;
+            row.DragOver += (_, e) =>
+            {
+                if (!e.DataView.Contains(GalleryView.DragFormat)) return;
+                e.AcceptedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Copy;
+                e.DragUIOverride.Caption = Texts.Format("AddTo", entry.Name);
+            };
+            row.Drop += async (_, e) =>
+            {
+                if (!e.DataView.Contains(GalleryView.DragFormat)) return;
+                try
+                {
+                    if (await e.DataView.GetDataAsync(GalleryView.DragFormat) is string ids) PhotosDropped?.Invoke(destination.Id, ids.Split(' ').Select(long.Parse).ToArray());
+                }
+                catch (Exception error) { Log.Write(error); }
+            };
+        }
         if (Menu(destination) is { } menu) row.ContextFlyout = menu;
         _rows[destination] = row;
         return row;

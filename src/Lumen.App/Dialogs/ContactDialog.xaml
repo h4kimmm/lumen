@@ -1,0 +1,21 @@
+<ContentDialog
+    x:Class="Lumen.App.Dialogs.ContactDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Style="{StaticResource DefaultContentDialogStyle}"
+    DefaultButton="Primary"
+    PrimaryButtonClick="OnOpenMail"
+    SecondaryButtonClick="OnCopy">
+    <StackPanel Width="440" Spacing="16">
+        <TextBlock x:Name="Note" Style="{StaticResource QuietText}" TextWrapping="Wrap" />
+        <ComboBox x:Name="Topic" x:Uid="ContactTopic" SelectedIndex="0" HorizontalAlignment="Stretch">
+            <ComboBoxItem x:Uid="ContactTopicQuestion" />
+            <ComboBoxItem x:Uid="ContactTopicProblem" />
+            <ComboBoxItem x:Uid="ContactTopicIdea" />
+        </ComboBox>
+        <TextBox x:Name="Message" x:Uid="ContactMessage" AcceptsReturn="True" TextWrapping="Wrap" Height="168" MaxLength="1500"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto" />
+        <TextBox x:Name="Sender" x:Uid="ContactName" MaxLength="100" />
+        <InfoBar x:Name="Status" IsClosable="False" IsOpen="False" />
+    </StackPanel>
+</ContentDialog>

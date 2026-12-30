@@ -1,5 +1,6 @@
 using Lumen.App.Services;
 using Lumen.Core.Data;
+using Lumen.Core.Imaging;
 using Lumen.Core.Thumbnails;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -20,6 +21,13 @@ public sealed partial class InspectorView : UserControl
     private CancellationTokenSource? _loading;
     private PhotoItem? _photo;
     private string? _path;
+    private LibraryDatabase? _library;
+    private readonly FlowPanel _tags = new();
+    private readonly StackPanel _tagSection = new() { Spacing = 10 };
+    private readonly Button _addTag = new() { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Padding = new Thickness(0), Content = new FontIcon { Glyph = "\uE710", FontSize = 11 } };
+
+    /// <summary>Il pulsante + accanto ai tag, con l'elemento a cui agganciare il menu.</summary>
+    public event Action<PhotoItem, FrameworkElement>? TagsRequested;
 
     /// <summary>Accanto alla foto aperta l'anteprima sarebbe un doppione.</summary>
     public bool HasPreview { get; set; } = true;
@@ -33,13 +41,25 @@ public sealed partial class InspectorView : UserControl
             Style = (Style)Application.Current.Resources["InspectorPanel"],
             Child = new ScrollViewer { Content = _sections, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled },
         };
+        var heading = Heading(Texts.Get("Tags"));
+        _tagSection.Children.Add(heading);
+        _tagSection.Children.Add(_tags);
+        AutomationProperties.SetName(_addTag, Texts.Get("ChangeTags"));
+        ToolTipService.SetToolTip(_addTag, Texts.Get("ChangeTags"));
+        _addTag.Click += (_, _) => { if (_photo is { } p) TagsRequested?.Invoke(p, _addTag); };
         AutomationProperties.SetName(this, Texts.Get("InspectorName"));
         AutomationProperties.SetName(_preview.Image, Texts.Get("InspectorPreview"));
     }
 
+    public void Connect(LibraryDatabase library) => _library = library;
+
     public async void Show(PhotoItem? photo, string? path, ThumbnailStore? thumbnails)
     {
-        if (photo == _photo && path == _path) return;
+        if (photo == _photo && path == _path)
+        {
+            ShowTags();
+            return;
+        }
         var samePicture = photo?.Fingerprint is not null && photo.Fingerprint == _photo?.Fingerprint && _preview.Image.Source is not null;
         (_photo, _path) = (photo, path);
         _loading?.Cancel();
@@ -65,19 +85,62 @@ public sealed partial class InspectorView : UserControl
         info.Add(Texts.Get("InfoFormat"), Format(photo.RelativePath));
         if (photo.Width > 0) info.Add(Texts.Get("InfoResolution"), $"{photo.Width} × {photo.Height}");
         if (!photo.IsOutside) info.Add(Texts.Get("InfoTaken"), Texts.Moment(photo.TakenAt));
+        var shot = new InfoSection(Texts.Get("Shot")) { Visibility = Visibility.Collapsed };
+        _sections.Children.Add(shot);
+        if (!photo.IsOutside) _sections.Children.Add(_tagSection);
+        ShowTags();
+        if (photo.Copies > 1 && _library is not null)
+        {
+            var copies = new InfoSection(Texts.Format("Copies", Texts.Number(photo.Copies)));
+            foreach (var file in _library.Copies(photo.Id)) copies.Add(file.FullPath);
+            _sections.Children.Add(copies);
+        }
         try
         {
             // La dimensione si legge dal disco, che può essere lento o scollegato: il resto è già visibile.
             var size = await Task.Run(() => new FileInfo(path) is { Exists: true } file ? file.Length : (long?)null, ct);
             if (ct.IsCancellationRequested) return;
             if (size is { } bytes) info.Add(Texts.Get("InfoSize"), Texts.FileSize(bytes));
+            // Leggere una foto che sta solo nel cloud la scaricherebbe.
+            var details = photo.IsCloudOnly || size is null ? null : await Task.Run(() => { using var file = File.OpenRead(path); return ShotDetails.Read(file); }, ct);
+            if (ct.IsCancellationRequested) return;
+            if (details is { IsEmpty: false })
+            {
+                if (details.Camera is { } camera) shot.Add(Texts.Get("Camera"), camera);
+                if (details.Lens is { } lens) shot.Add(Texts.Get("Lens"), lens);
+                if (details.FocalLength is { } focal) shot.Add(Texts.Get("Focal"), Texts.Decimal(focal) + " mm");
+                if (details.Aperture is { } aperture) shot.Add(Texts.Get("Aperture"), "f/" + Texts.Decimal(aperture));
+                if (details.Exposure is { } exposure) shot.Add(Texts.Get("Exposure"), Texts.Exposure(exposure));
+                if (details.Iso is { } iso) shot.Add("ISO", Texts.Number(iso));
+                shot.Visibility = Visibility.Visible;
+            }
             if (!HasPreview || samePicture || photo.Fingerprint is null) return;
             var thumbnail = await thumbnails.GetAsync(photo.Fingerprint, path, ct);
             if (!ct.IsCancellationRequested && thumbnail is not null) _preview.Image.Source = new BitmapImage(new Uri(thumbnail));
         }
         catch (OperationCanceledException) { }
+        // Un file occupato da un altro programma: i dati di scatto mancano e basta.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         catch (Exception e) { Log.Write(e); }
     }
+
+    private void ShowTags()
+    {
+        if (_library is null || _photo is not { IsOutside: false } photo) return;
+        _tags.Children.Clear();
+        foreach (var name in _library.TagNames(photo.Id))
+            _tags.Children.Add(new Border { Style = Styled("Chip"), Child = new TextBlock { Text = name, Style = Styled("BodyText"), FontSize = 13 } });
+        _tags.Children.Add(_addTag);
+    }
+
+    private static TextBlock Heading(string title)
+    {
+        var heading = new TextBlock { Text = title, Style = Styled("DayText"), Margin = new Thickness(0, 0, 0, 4) };
+        AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        return heading;
+    }
+
+    private static Style Styled(string key) => (Style)Application.Current.Resources[key];
 
     private static string Format(string path) => Path.GetExtension(path).TrimStart('.').ToUpperInvariant() switch
     {
@@ -93,9 +156,13 @@ public sealed partial class InspectorView : UserControl
         public InfoSection(string title)
         {
             Spacing = 6;
-            var heading = new TextBlock { Text = title, Style = Styled("DayText"), Margin = new Thickness(0, 0, 0, 4) };
-            AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
-            Children.Add(heading);
+            Children.Add(Heading(title));
+        }
+
+        public void Add(string text)
+        {
+            var line = new TextBlock { Text = text, Style = Styled("QuietText"), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+            Children.Add(line);
         }
 
         public void Add(string label, string value)
@@ -108,7 +175,5 @@ public sealed partial class InspectorView : UserControl
             row.Children.Add(text);
             Children.Add(row);
         }
-
-        private static Style Styled(string key) => (Style)Application.Current.Resources[key];
     }
 }
