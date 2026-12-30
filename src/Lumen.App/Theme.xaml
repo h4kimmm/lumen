@@ -14,6 +14,7 @@
             <SolidColorBrush x:Key="TickBrush" Color="#A9AEB5" />
             <SolidColorBrush x:Key="LumenBlueBrush" Color="#477DD4" />
             <SolidColorBrush x:Key="LogoLightBrush" Color="#CFE0F8" />
+            <SolidColorBrush x:Key="ScrimBrush" Color="#B8202225" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="PearlBrush" Color="#202225" />
@@ -26,6 +27,7 @@
             <SolidColorBrush x:Key="TickBrush" Color="#6B7078" />
             <SolidColorBrush x:Key="LumenBlueBrush" Color="#6395E8" />
             <SolidColorBrush x:Key="LogoLightBrush" Color="#F5F5F5" />
+            <SolidColorBrush x:Key="ScrimBrush" Color="#B8202225" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="PearlBrush" Color="{ThemeResource SystemColorWindowColor}" />
@@ -38,6 +40,7 @@
             <SolidColorBrush x:Key="TickBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="LumenBlueBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="LogoLightBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="ScrimBrush" Color="{ThemeResource SystemColorWindowColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
@@ -185,6 +188,15 @@
     </Style>
     <Style x:Key="VeiledSidebar" TargetType="Border" BasedOn="{StaticResource SolidSidebar}">
         <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style x:Key="ViewerArrow" TargetType="Button" BasedOn="{StaticResource SidebarButton}">
+        <Setter Property="Background" Value="{ThemeResource ScrimBrush}" />
+        <Setter Property="Width" Value="48" />
+        <Setter Property="Height" Value="48" />
+        <Setter Property="CornerRadius" Value="24" />
+    </Style>
+    <Style x:Key="ViewerScrim" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource ScrimBrush}" />
     </Style>
     <Style x:Key="ViewerSurface" TargetType="Grid">
         <Setter Property="Background" Value="{ThemeResource CanvasBrush}" />

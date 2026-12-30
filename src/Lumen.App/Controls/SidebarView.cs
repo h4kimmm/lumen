@@ -19,7 +19,7 @@ public sealed partial class SidebarView : UserControl
         FolderGlyph = "\uE8B7", OfflineGlyph = "\uE8CD", AddGlyph = "\uE710";
 
     private sealed record Entry(string? Heading, Destination? Destination, string Glyph, string Name, int Count,
-        int Level = 0, bool? Expanded = null, bool Offline = false, string? ToolTip = null, string? Cover = null);
+        int Level = 0, bool? Expanded = null, bool Offline = false, string? ToolTip = null, string? Cover = null, int CoverRotation = 0);
 
     private readonly StackPanel _list = new() { Padding = new Thickness(12, 2, 12, 12), TabFocusNavigation = KeyboardNavigationMode.Once, XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Enabled };
     private readonly Dictionary<Destination, SidebarRow> _rows = [];
@@ -84,7 +84,7 @@ public sealed partial class SidebarView : UserControl
         yield return new(null, new(Place.Favorites), HeartGlyph, Texts.Get("Favorites"), data.Counts.Favorites);
         yield return new(null, new(Place.Recent), ClockGlyph, Texts.Get("Recent"), data.Counts.Recent, ToolTip: Texts.Format("RecentHint", Destination.RecentDays));
         yield return new("AlbumsSection", null, "", Texts.Get("AlbumsSection"), 0);
-        foreach (var album in data.Albums) yield return new(null, new(Place.Album, album.Id), AlbumGlyph, album.Name, album.Count, Cover: album.Cover);
+        foreach (var album in data.Albums) yield return new(null, new(Place.Album, album.Id), AlbumGlyph, album.Name, album.Count, Cover: album.Cover, CoverRotation: album.CoverRotation);
         yield return new("FoldersSection", null, "", Texts.Get("FoldersSection"), 0);
         foreach (var folder in data.Folders)
         {
@@ -129,7 +129,7 @@ public sealed partial class SidebarView : UserControl
         var destination = entry.Destination!;
         var row = new SidebarRow(entry.Glyph, entry.Name, entry.Level, entry.Expanded);
         row.SetCount(entry.Count);
-        if (entry.Cover is { } cover && _thumbnails!.PathFor(cover) is var path && File.Exists(path)) row.SetCover(path);
+        if (entry.Cover is { } cover && _thumbnails!.PathFor(cover) is var path && File.Exists(path)) row.SetCover(path, entry.CoverRotation);
         if (entry.ToolTip is { } tip) ToolTipService.SetToolTip(row, tip);
         if (entry.Offline) row.Opacity = 0.6;
         row.Click += (_, _) => Navigate?.Invoke(destination);
@@ -220,13 +220,13 @@ public sealed partial class SidebarRow : Button
         AutomationProperties.SetName(this, $"{_name}, {Texts.Photos(count)}");
     }
 
-    public void SetCover(string path)
+    public void SetCover(string path, int rotation)
     {
         _icon.Visibility = Visibility.Collapsed;
         _grid.Children.Add(new Border
         {
             Width = 22, Height = 22, Margin = new Thickness(-2, 0, -2, 0), CornerRadius = new CornerRadius(5),
-            Background = new ImageBrush { ImageSource = new BitmapImage(new Uri(path)) { DecodePixelHeight = 44 }, Stretch = Stretch.UniformToFill },
+            Background = new ImageBrush { ImageSource = new BitmapImage(new Uri(path)) { DecodePixelHeight = 44 }, Stretch = Stretch.UniformToFill, RelativeTransform = new RotateTransform { Angle = rotation, CenterX = 0.5, CenterY = 0.5 } },
         });
     }
 

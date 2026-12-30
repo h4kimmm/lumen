@@ -10,6 +10,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.System;
+using Windows.UI.ViewManagement;
 
 namespace Lumen.App.Controls;
 
@@ -19,17 +20,24 @@ namespace Lumen.App.Controls;
 /// </summary>
 public sealed partial class ViewerView : UserControl
 {
-    private const double Step = 1.25;
+    private const double Step = 1.25, CaptionButtons = 150;
     private enum Detail { Thumbnail, Screen, Full }
 
     private readonly Image _image = new() { Stretch = Stretch.Fill };
     private readonly CompositeTransform _transform = new();
     private readonly Canvas _stage = new() { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
-    private readonly Grid _bar = new() { Height = 60, ColumnSpacing = 8, Padding = new Thickness(14, 0, 160, 0), ColumnDefinitions = { new() { Width = GridLength.Auto }, new(), new() { Width = GridLength.Auto } } };
+    private readonly Grid _bar = new() { Height = 56, ColumnSpacing = 4, Padding = new Thickness(10, 0, CaptionButtons, 0), ColumnDefinitions = { new() { Width = GridLength.Auto }, new(), new() { Width = GridLength.Auto } } };
+    private readonly Grid _foot = new() { Height = 44, ColumnSpacing = 10, Padding = new Thickness(22, 0, 12, 0), ColumnDefinitions = { new(), new() { Width = GridLength.Auto }, new() { Width = GridLength.Auto }, new() { Width = GridLength.Auto } } };
+    private readonly Border _barScrim = new() { Style = Styled("ViewerScrim"), Opacity = 0 }, _footScrim = new() { Style = Styled("ViewerScrim"), Opacity = 0 };
+    private readonly Grid _top = new(), _bottom = new(), _body = new();
+    private readonly TextBlock _position = new() { Style = Styled("QuietText"), VerticalAlignment = VerticalAlignment.Center };
+    private readonly Slider _zoom = new() { Width = 130, Minimum = 0, Maximum = 100, StepFrequency = 1, IsThumbToolTipEnabled = false, AllowFocusOnInteraction = false, VerticalAlignment = VerticalAlignment.Center };
+    private readonly InspectorView _info = new() { HasPreview = false, Visibility = Visibility.Collapsed };
+    private readonly DispatcherTimer _idle = new() { Interval = TimeSpan.FromSeconds(2.5) };
     private readonly TextBlock _name = new() { Style = Styled("DayText") }, _date = new() { Style = Styled("QuietText") };
     private readonly TextBlock _message = new() { Style = Styled("QuietText"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 20) };
     private readonly ProgressRing _ring = new() { Width = 24, Height = 24, IsActive = false, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Button _back, _heart, _previous, _next;
+    private readonly Button _back, _heart, _rotate, _showInfo, _fullScreen, _previous, _next;
     private readonly FontIcon _heartIcon = new() { FontSize = 16 };
 
     private IReadOnlyList<PhotoItem> _photos = [];
@@ -39,42 +47,62 @@ public sealed partial class ViewerView : UserControl
     private ZoomState _state;
     private Detail _detail;
     private double _barWidth;
+    private bool _syncing;
+    private Windows.Foundation.Point _pointer;
     private double _pixelWidth, _pixelHeight;
     private CancellationTokenSource _loading = new();
     // La foto accanto è già pronta quando si preme la freccia.
     private readonly Dictionary<long, Task<BitmapImage?>> _ready = [];
 
     public event Action? CloseRequested, FullScreenRequested, TitleBarChanged;
-    public event Action<PhotoItem>? FavoriteToggled;
+    public event Action<PhotoItem>? FavoriteToggled, RotateRequested;
 
     public bool IsOpen => Visibility == Visibility.Visible;
     public PhotoItem? Photo => _index >= 0 && _index < _photos.Count ? _photos[_index] : null;
 
     /// <summary>I pulsanti che stanno nella barra del titolo.</summary>
-    public IEnumerable<FrameworkElement> TitleBarButtons => new FrameworkElement[] { _back, _heart };
+    public IEnumerable<FrameworkElement> TitleBarButtons => new FrameworkElement[] { _back, _heart, _rotate, _showInfo };
 
     public ViewerView()
     {
         Visibility = Visibility.Collapsed;
+        // Il buio fa risaltare la foto, anche quando il resto di LUMEN è chiaro.
+        RequestedTheme = ElementTheme.Dark;
         IsTabStop = true;
         UseSystemFocusVisuals = false;
         TabFocusNavigation = KeyboardNavigationMode.Cycle;
         AutomationProperties.SetName(this, Texts.Get("Viewer"));
 
         _back = Tool("\uE72B", Texts.Get("BackToPhotos"), () => CloseRequested?.Invoke());
-        _heart = Tool("", "", () => { if (Photo is { } p) FavoriteToggled?.Invoke(p); });
+        _heart = Tool("", Texts.Get("AddFavorite"), () => { if (Photo is { } p) FavoriteToggled?.Invoke(p); });
         _heart.Content = _heartIcon;
+        _rotate = Tool("\uE7AD", Texts.Get("Rotate"), () => { if (Photo is { } p) RotateRequested?.Invoke(p); });
+        _showInfo = Tool("\uE946", Texts.Get("ShowInspector"), ToggleInfo);
+        _fullScreen = Tool("\uE740", Texts.Get("FullScreen"), () => FullScreenRequested?.Invoke());
         _previous = Tool("\uE76B", Texts.Get("PreviousPhoto"), () => Go(_index - 1));
         _next = Tool("\uE76C", Texts.Get("NextPhoto"), () => Go(_index + 1));
         (_previous.HorizontalAlignment, _next.HorizontalAlignment) = (HorizontalAlignment.Left, HorizontalAlignment.Right);
-        _previous.Margin = _next.Margin = new Thickness(12, 0, 12, 0);
+        _previous.Style = _next.Style = Styled("ViewerArrow");
+        _previous.Margin = _next.Margin = new Thickness(16, 0, 16, 0);
 
         var title = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
         title.Children.Add(_name);
         title.Children.Add(_date);
         Grid.SetColumn(title, 1);
-        Grid.SetColumn(_heart, 2);
-        _bar.Children.Add(_back); _bar.Children.Add(title); _bar.Children.Add(_heart);
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        foreach (var tool in new[] { _heart, _rotate, _showInfo }) tools.Children.Add(tool);
+        Grid.SetColumn(tools, 2);
+        _bar.Children.Add(_back); _bar.Children.Add(title); _bar.Children.Add(tools);
+
+        var zoomLabel = new TextBlock { Text = Texts.Get("Zoom"), Style = Styled("QuietText"), VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(_zoom, Texts.Get("Zoom"));
+        _zoom.ValueChanged += (_, e) =>
+        {
+            Wake();
+            if (!_syncing) Apply(Math.ZoomAt(_state, Math.ZoomFor(e.NewValue / 100), _stage.ActualWidth / 2, _stage.ActualHeight / 2));
+        };
+        var footer = new FrameworkElement[] { _position, zoomLabel, _zoom, _fullScreen };
+        for (var i = 0; i < footer.Length; i++) { Grid.SetColumn(footer[i], i); _foot.Children.Add(footer[i]); }
 
         _image.RenderTransform = _transform;
         _stage.Children.Add(_image);
@@ -99,26 +127,83 @@ public sealed partial class ViewerView : UserControl
             if (Photo is not null) { _detail = Detail.Thumbnail; Apply(Math.Fit()); Load(); }
         };
 
-        var body = new Grid();
-        foreach (var child in new FrameworkElement[] { _stage, _ring, _message, _previous, _next }) body.Children.Add(child);
-        Grid.SetRow(body, 1);
+        foreach (var child in new FrameworkElement[] { _stage, _ring, _message, _previous, _next }) _body.Children.Add(child);
+        _top.Children.Add(_barScrim); _top.Children.Add(_bar);
+        _bottom.Children.Add(_footScrim); _bottom.Children.Add(_foot);
+        Grid.SetRow(_body, 1); Grid.SetRow(_info, 1); Grid.SetRow(_bottom, 2);
+        Grid.SetColumn(_info, 1); Grid.SetColumnSpan(_top, 2); Grid.SetColumnSpan(_bottom, 2);
         Content = new Grid
         {
             Style = Styled("ViewerSurface"),
-            RowDefinitions = { new() { Height = GridLength.Auto }, new() },
-            Children = { _bar, body },
+            RowDefinitions = { new() { Height = GridLength.Auto }, new(), new() { Height = GridLength.Auto } },
+            ColumnDefinitions = { new(), new() { Width = GridLength.Auto } },
+            Children = { _body, _info, _top, _bottom },
         };
+
+        if (new UISettings().AnimationsEnabled)
+            foreach (var command in Commands) command.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(180) };
+        _idle.Tick += (_, _) => Rest();
+        AddHandler(PointerMovedEvent, new PointerEventHandler((_, e) =>
+        {
+            // Windows segnala un movimento anche quando è la foto a cambiare sotto un mouse fermo.
+            var at = e.GetCurrentPoint(this).Position;
+            if (System.Math.Abs(at.X - _pointer.X) + System.Math.Abs(at.Y - _pointer.Y) < 1) return;
+            _pointer = at;
+            Wake();
+        }), handledEventsToo: true);
+        AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => Wake()), handledEventsToo: true);
+        AddHandler(KeyDownEvent, new KeyEventHandler((_, _) => Wake()), handledEventsToo: true);
+        GotFocus += (_, _) => Wake();
         KeyDown += OnKeyDown;
         _bar.LayoutUpdated += (_, _) => { if (IsOpen && _bar.ActualWidth != _barWidth) { _barWidth = _bar.ActualWidth; TitleBarChanged?.Invoke(); } };
+    }
+
+    private UIElement[] Commands => [_top, _bottom, _previous, _next];
+
+    /// <summary>Riporta i comandi e ricomincia a contare il tempo senza movimenti.</summary>
+    public void Wake()
+    {
+        if (!IsOpen) return;
+        foreach (var command in Commands) command.Opacity = 1;
+        _idle.Stop();
+        _idle.Start();
+    }
+
+    /// <summary>Toglie i comandi, tranne a chi li sta usando con la tastiera o con l'Assistente vocale.</summary>
+    private void Rest()
+    {
+        // Un clic non dà il focus ai comandi: se uno ce l'ha, ci si è arrivati con Tab.
+        if (AutomationPeer.ListenerExists(AutomationEvents.AutomationFocusChanged)
+            || XamlRoot is not null && FocusManager.GetFocusedElement(XamlRoot) is Control focused && focused != this) return;
+        _idle.Stop();
+        foreach (var command in Commands) command.Opacity = 0;
+    }
+
+    private void ToggleInfo()
+    {
+        _info.Visibility = _info.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        Named(_showInfo, Texts.Get(_info.Visibility == Visibility.Visible ? "HideInspector" : "ShowInspector"));
+        ShowInfo();
+    }
+
+    private void ShowInfo()
+    {
+        if (_info.Visibility == Visibility.Visible && Photo is { } photo) _info.Show(photo, _pathOf(photo), _thumbnails);
+    }
+
+    private static void Named(Button button, string name)
+    {
+        AutomationProperties.SetName(button, name);
+        ToolTipService.SetToolTip(button, name);
     }
 
     private static Style Styled(string key) => (Style)Application.Current.Resources[key];
 
     private static Button Tool(string glyph, string name, Action action)
     {
-        var button = new Button { Style = Styled("SidebarButton"), Width = 40, Height = 40, VerticalAlignment = VerticalAlignment.Center, Content = new FontIcon { Glyph = glyph, FontSize = 16 } };
-        AutomationProperties.SetName(button, name);
-        if (name.Length > 0) ToolTipService.SetToolTip(button, name);
+        var button = new Button { Style = Styled("SidebarButton"), AllowFocusOnInteraction = false, VerticalAlignment = VerticalAlignment.Center, Content = new FontIcon { Glyph = glyph, FontSize = 16 } };
+        (button.Width, button.Height) = (44, 44);
+        Named(button, name);
         button.Click += (_, _) => action();
         return button;
     }
@@ -134,11 +219,14 @@ public sealed partial class ViewerView : UserControl
         UpdateLayout();
         Show();
         Focus(FocusState.Programmatic);
+        Wake();
     }
 
     public void Close()
     {
         Visibility = Visibility.Collapsed;
+        _idle.Stop();
+        if (_info.Visibility == Visibility.Visible) ToggleInfo();
         _loading.Cancel();
         _ready.Clear();
         _image.Source = null;
@@ -146,7 +234,16 @@ public sealed partial class ViewerView : UserControl
         _barWidth = 0;
     }
 
-    public void SetFullScreen(bool on) => _bar.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+    /// <summary>A schermo intero la foto prende tutto lo spazio e i comandi le stanno sopra.</summary>
+    public void SetFullScreen(bool on)
+    {
+        Grid.SetRow(_body, on ? 0 : 1);
+        Grid.SetRowSpan(_body, on ? 3 : 1);
+        _barScrim.Opacity = _footScrim.Opacity = on ? 1 : 0;
+        _bar.Padding = new Thickness(10, 0, on ? 12 : CaptionButtons, 0);
+        ((FontIcon)_fullScreen.Content).Glyph = on ? "\uE73F" : "\uE740";
+        Named(_fullScreen, Texts.Get(on ? "ExitFullScreen" : "FullScreen"));
+    }
 
     /// <summary>La libreria è cambiata: la foto aperta resta la stessa, con i dati nuovi.</summary>
     public void Update(IReadOnlyList<PhotoItem> photos)
@@ -158,6 +255,15 @@ public sealed partial class ViewerView : UserControl
             (_photos, _index) = (photos, i);
             Describe();
             if (photos[i].Fingerprint != current.Fingerprint) { _ready.Clear(); Show(); }
+            else if (photos[i].Rotation != current.Rotation)
+            {
+                // Girata, la foto può stare più grande nello schermo: va riletta alla nuova misura.
+                _ready.Clear();
+                (_pixelWidth, _pixelHeight, _detail) = (_pixelHeight, _pixelWidth, Detail.Thumbnail);
+                if ((photos[i].Rotation - current.Rotation) % 180 == 0) (_pixelWidth, _pixelHeight) = (_pixelHeight, _pixelWidth);
+                Apply(Math.Fit());
+                Load();
+            }
             return;
         }
     }
@@ -189,9 +295,9 @@ public sealed partial class ViewerView : UserControl
         _name.Text = Path.GetFileName(photo.RelativePath);
         _date.Text = Texts.Moment(photo.TakenAt);
         _heartIcon.Glyph = photo.IsFavorite ? "\uEB52" : "\uEB51";
-        var name = Texts.Get(photo.IsFavorite ? "RemoveFavorite" : "AddFavorite");
-        AutomationProperties.SetName(_heart, name);
-        ToolTipService.SetToolTip(_heart, name);
+        Named(_heart, Texts.Get(photo.IsFavorite ? "RemoveFavorite" : "AddFavorite"));
+        _position.Text = Texts.Format("PhotoPosition", Texts.Number(_index + 1), Texts.Number(_photos.Count));
+        ShowInfo();
         _previous.IsEnabled = _index > 0;
         _next.IsEnabled = _index < _photos.Count - 1;
     }
@@ -200,9 +306,16 @@ public sealed partial class ViewerView : UserControl
     {
         _state = state;
         var math = Math;
-        (_image.Width, _image.Height) = (math.ImageWidth, math.ImageHeight);
+        var turn = Photo?.Rotation ?? 0;
+        (_image.Width, _image.Height) = turn % 180 == 0 ? (math.ImageWidth, math.ImageHeight) : (math.ImageHeight, math.ImageWidth);
         _transform.ScaleX = _transform.ScaleY = state.Zoom;
-        (_transform.TranslateX, _transform.TranslateY) = (state.X, state.Y);
+        _transform.Rotation = turn;
+        // La rotazione avviene attorno all'angolo in alto a sinistra: si riporta la foto nel suo riquadro.
+        _transform.TranslateX = state.X + (turn is 90 or 180 ? math.ImageWidth * state.Zoom : 0);
+        _transform.TranslateY = state.Y + (turn is 180 or 270 ? math.ImageHeight * state.Zoom : 0);
+        _syncing = true;
+        _zoom.Value = math.PartOf(state) * 100;
+        _syncing = false;
         if (_detail == Detail.Screen && !math.IsFit(state)) LoadFull();
     }
 
@@ -243,7 +356,7 @@ public sealed partial class ViewerView : UserControl
     private void Sized(BitmapImage bitmap)
     {
         if (_pixelWidth > 0 && _pixelHeight > 0) return;
-        (_pixelWidth, _pixelHeight) = (bitmap.PixelWidth, bitmap.PixelHeight);
+        (_pixelWidth, _pixelHeight) = Photo!.Rotation % 180 == 0 ? (bitmap.PixelWidth, bitmap.PixelHeight) : (bitmap.PixelHeight, bitmap.PixelWidth);
         Apply(Math.Fit());
     }
 
@@ -280,8 +393,9 @@ public sealed partial class ViewerView : UserControl
             {
                 var size = new ZoomMath(fit.Width, fit.Height, _stage.ActualWidth * PixelScale, _stage.ActualHeight * PixelScale);
                 // Si fissa il lato lungo: così basta anche per le foto ruotate dall'orientamento EXIF.
-                if (size.FitZoom < 1 && fit.Width >= fit.Height) bitmap.DecodePixelWidth = (int)System.Math.Ceiling(fit.Width * size.FitZoom);
-                else if (size.FitZoom < 1) bitmap.DecodePixelHeight = (int)System.Math.Ceiling(fit.Height * size.FitZoom);
+                var (width, height) = fit.Rotation % 180 == 0 ? (fit.Width, fit.Height) : (fit.Height, fit.Width);
+                if (size.FitZoom < 1 && width >= height) bitmap.DecodePixelWidth = (int)System.Math.Ceiling(width * size.FitZoom);
+                else if (size.FitZoom < 1) bitmap.DecodePixelHeight = (int)System.Math.Ceiling(height * size.FitZoom);
             }
             await bitmap.SetSourceAsync(bytes.AsRandomAccessStream());
             return bitmap;
@@ -306,6 +420,8 @@ public sealed partial class ViewerView : UserControl
             case VirtualKey.Escape: CloseRequested?.Invoke(); break;
             case VirtualKey.F11: FullScreenRequested?.Invoke(); break;
             case VirtualKey.F when Photo is { } photo: FavoriteToggled?.Invoke(photo); break;
+            case VirtualKey.R when Photo is { } photo: RotateRequested?.Invoke(photo); break;
+            case VirtualKey.I: ToggleInfo(); break;
             case VirtualKey.Add or (VirtualKey)187: Apply(Math.ZoomAt(_state, _state.Zoom * Step, x, y)); break;
             case VirtualKey.Subtract or (VirtualKey)189: Apply(Math.ZoomAt(_state, _state.Zoom / Step, x, y)); break;
             case VirtualKey.Number0 or VirtualKey.NumberPad0: Apply(Math.Fit()); break;

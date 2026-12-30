@@ -41,4 +41,13 @@ public sealed class ZoomTests
         Assert.Equal(1, real.Zoom);
         Assert.Equal(Large.Fit(), Large.Toggle(real, 10, 10));
     }
+
+    [Fact]
+    public void Slider_goes_from_the_whole_photo_to_the_largest_zoom_and_back()
+    {
+        var math = new ZoomMath(4000, 3000, 1000, 750);
+        Assert.Equal(0.25, math.ZoomFor(0), 6);
+        Assert.Equal(8, math.ZoomFor(1), 6);
+        Assert.Equal(0.4, math.PartOf(new(math.ZoomFor(0.4), 0, 0)), 6);
+    }
 }

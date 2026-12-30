@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Lumen.Core.Search;
 using Microsoft.Data.Sqlite;
@@ -35,8 +36,9 @@ public sealed partial class LibraryDatabase
             // Con min() SQLite prende le altre colonne dalla stessa riga: la copia mostrata è la prima già scaricata.
             // Le copie si contano tutte, anche quelle fuori dalla cartella che si sta guardando.
             return Query($"""
-                SELECT p.id, f.folder_id, f.path, p.fingerprint, f.taken_at, f.width, f.height, p.favorite, f.cloud_only,
-                    (SELECT count(*) FROM files f WHERE f.photo_id=p.id AND {Live}),
+                SELECT p.id, f.folder_id, f.path, p.fingerprint, f.taken_at,
+                    iif(p.rotation % 180 = 0, f.width, f.height), iif(p.rotation % 180 = 0, f.height, f.width), p.favorite, f.cloud_only,
+                    (SELECT count(*) FROM files f WHERE f.photo_id=p.id AND {Live}), p.rotation,
                     min(f.cloud_only * 1000000000000 + f.id)
                 FROM files f JOIN photos p ON p.id=f.photo_id
                 WHERE {where}
@@ -44,7 +46,7 @@ public sealed partial class LibraryDatabase
                 ORDER BY f.taken_at DESC, p.id DESC
                 """,
                 r => new PhotoItem(r.GetInt64(0), r.GetInt64(1), r.GetString(2), r.IsDBNull(3) ? null : r.GetString(3),
-                    new DateTime(r.GetInt64(4)), r.GetInt32(5), r.GetInt32(6), r.GetBoolean(7), r.GetBoolean(8), r.GetInt32(9)), [.. args]);
+                    new DateTime(r.GetInt64(4)), r.GetInt32(5), r.GetInt32(6), r.GetBoolean(7), r.GetBoolean(8), r.GetInt32(9), r.GetInt32(10)), [.. args]);
     }
 
     private static string Mentions(string word) => $"""
@@ -105,16 +107,23 @@ public sealed partial class LibraryDatabase
     public void SetFavorite(long id, bool favorite) => SetFavorite([id], favorite);
     public void SetFavorite(IEnumerable<long> ids, bool favorite) => Each("UPDATE photos SET favorite=$v WHERE id=$x", ids, ("$v", favorite ? 1 : 0));
 
+    /// <summary>Un quarto di giro in senso orario rispetto a com'è adesso.</summary>
+    public void Rotate(IEnumerable<long> ids) => Each("UPDATE photos SET rotation=(rotation + 90) % 360 WHERE id=$x", ids);
+
     public IReadOnlyList<Album> Albums()
     {
         lock (_gate)
             return Query($"""
                 SELECT a.id, a.name, (SELECT count(*) FROM album_photos ap WHERE ap.album_id=a.id
                     AND EXISTS (SELECT 1 FROM files f WHERE f.photo_id=ap.photo_id AND {Live})),
-                    (SELECT p.fingerprint FROM album_photos ap JOIN photos p ON p.id=ap.photo_id JOIN files f ON f.photo_id=p.id
+                    (SELECT p.rotation || ' ' || p.fingerprint FROM album_photos ap JOIN photos p ON p.id=ap.photo_id JOIN files f ON f.photo_id=p.id
                      WHERE ap.album_id=a.id AND p.fingerprint IS NOT NULL AND {Live} ORDER BY f.taken_at DESC, p.id DESC LIMIT 1)
                 FROM albums a ORDER BY a.name COLLATE NOCASE, a.id
-                """, r => new Album(r.GetInt64(0), r.GetString(1), r.GetInt32(2), r.IsDBNull(3) ? null : r.GetString(3)));
+                """, r =>
+                {
+                    var cover = r.IsDBNull(3) ? null : r.GetString(3).Split(' ', 2);
+                    return new Album(r.GetInt64(0), r.GetString(1), r.GetInt32(2), cover?[1], cover is null ? 0 : int.Parse(cover[0], CultureInfo.InvariantCulture));
+                });
     }
 
     public long CreateAlbum(string name) => Insert("INSERT INTO albums(name) VALUES ($n) RETURNING id", ("$n", Name(name)));

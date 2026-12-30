@@ -13,12 +13,16 @@ namespace Lumen.App.Controls;
 public sealed partial class InspectorView : UserControl
 {
     public const double PanelWidth = 300;
+    private const double PreviewWidth = PanelWidth - 41, PreviewHeight = 190;
 
-    private readonly Image _preview = new() { MaxHeight = 190, Stretch = Stretch.Uniform };
+    private readonly TurnedImage _preview = new() { HorizontalAlignment = HorizontalAlignment.Center };
     private readonly StackPanel _sections = new() { Spacing = 20, Padding = new Thickness(20) };
     private CancellationTokenSource? _loading;
     private PhotoItem? _photo;
     private string? _path;
+
+    /// <summary>Accanto alla foto aperta l'anteprima sarebbe un doppione.</summary>
+    public bool HasPreview { get; init; } = true;
 
     public InspectorView()
     {
@@ -30,25 +34,32 @@ public sealed partial class InspectorView : UserControl
             Child = new ScrollViewer { Content = _sections, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled },
         };
         AutomationProperties.SetName(this, Texts.Get("InspectorName"));
-        AutomationProperties.SetName(_preview, Texts.Get("InspectorPreview"));
+        AutomationProperties.SetName(_preview.Image, Texts.Get("InspectorPreview"));
     }
 
     public async void Show(PhotoItem? photo, string? path, ThumbnailStore? thumbnails)
     {
         if (photo == _photo && path == _path) return;
-        var samePicture = photo?.Fingerprint is not null && photo.Fingerprint == _photo?.Fingerprint && _preview.Source is not null;
+        var samePicture = photo?.Fingerprint is not null && photo.Fingerprint == _photo?.Fingerprint && _preview.Image.Source is not null;
         (_photo, _path) = (photo, path);
         _loading?.Cancel();
         _loading?.Dispose();
         _loading = null;
-        if (!samePicture) _preview.Source = null;
+        if (!samePicture) _preview.Image.Source = null;
         _sections.Children.Clear();
         if (photo is null || path is null || thumbnails is null) return;
 
         var loading = _loading = new CancellationTokenSource();
         var ct = loading.Token;
         var info = new InfoSection(Texts.Get("InspectorInfo"));
-        _sections.Children.Add(_preview);
+        if (HasPreview)
+        {
+            var ratio = photo.Width > 0 && photo.Height > 0 ? (double)photo.Width / photo.Height : 4 / 3.0;
+            _preview.Width = Math.Min(PreviewWidth, PreviewHeight * ratio);
+            _preview.Height = _preview.Width / ratio;
+            _preview.Turn = photo.Rotation;
+            _sections.Children.Add(_preview);
+        }
         _sections.Children.Add(info);
         info.Add(Texts.Get("InfoName"), Path.GetFileName(photo.RelativePath));
         info.Add(Texts.Get("InfoFormat"), Format(photo.RelativePath));
@@ -60,9 +71,9 @@ public sealed partial class InspectorView : UserControl
             var size = await Task.Run(() => new FileInfo(path) is { Exists: true } file ? file.Length : (long?)null, ct);
             if (ct.IsCancellationRequested) return;
             if (size is { } bytes) info.Add(Texts.Get("InfoSize"), Texts.FileSize(bytes));
-            if (samePicture || photo.Fingerprint is null) return;
+            if (!HasPreview || samePicture || photo.Fingerprint is null) return;
             var thumbnail = await thumbnails.GetAsync(photo.Fingerprint, path, ct);
-            if (!ct.IsCancellationRequested && thumbnail is not null) _preview.Source = new BitmapImage(new Uri(thumbnail));
+            if (!ct.IsCancellationRequested && thumbnail is not null) _preview.Image.Source = new BitmapImage(new Uri(thumbnail));
         }
         catch (OperationCanceledException) { }
         catch (Exception e) { Log.Write(e); }

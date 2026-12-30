@@ -11,6 +11,12 @@ public sealed record ZoomMath(double ImageWidth, double ImageHeight, double View
     /// <summary>Tutta la foto visibile. Una foto più piccola dell'area non viene ingrandita.</summary>
     public double FitZoom => ImageWidth <= 0 || ImageHeight <= 0 ? 1 : Math.Min(1, Math.Min(ViewWidth / ImageWidth, ViewHeight / ImageHeight));
 
+    private double Largest => Math.Max(FitZoom, Closest);
+
+    /// <summary>L'ingrandimento a un punto del cursore: 0 è tutta la foto, 1 il massimo. Ogni passo ingrandisce in proporzione.</summary>
+    public double ZoomFor(double part) => FitZoom * Math.Pow(Largest / FitZoom, part);
+    public double PartOf(ZoomState state) => Math.Clamp(Math.Log(state.Zoom / FitZoom) / Math.Log(Largest / FitZoom), 0, 1);
+
     public ZoomState Fit() => Settle(new(FitZoom, 0, 0));
 
     public bool IsFit(ZoomState state) => state.Zoom <= FitZoom * 1.001;
@@ -18,7 +24,7 @@ public sealed record ZoomMath(double ImageWidth, double ImageHeight, double View
     /// <summary>Cambia l'ingrandimento tenendo fermo il punto della foto sotto il puntatore.</summary>
     public ZoomState ZoomAt(ZoomState state, double zoom, double x, double y)
     {
-        zoom = Math.Clamp(zoom, FitZoom, Math.Max(FitZoom, Closest));
+        zoom = Math.Clamp(zoom, FitZoom, Largest);
         var ratio = zoom / state.Zoom;
         return Settle(new(zoom, x - (x - state.X) * ratio, y - (y - state.Y) * ratio));
     }

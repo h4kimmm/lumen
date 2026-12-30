@@ -84,5 +84,7 @@ internal static class Schema
             PRIMARY KEY (tag_id, photo_id)) WITHOUT ROWID;
         CREATE INDEX photo_tags_photo ON photo_tags(photo_id);
         """,
+        // Gradi in senso orario. Il file originale non viene toccato.
+        "ALTER TABLE photos ADD COLUMN rotation INTEGER NOT NULL DEFAULT 0;",
     ];
 }

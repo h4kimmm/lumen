@@ -168,4 +168,23 @@ public sealed class OrganizeTests : IDisposable
         Assert.True(list < 1500 && search < 1500 && clock.ElapsedMilliseconds < 1500, $"elenco {list} ms, ricerca {search} ms, cartelle {clock.ElapsedMilliseconds} ms");
         Console.WriteLine($"MISURA elenco {list} ms, ricerca {search} ms, barra laterale {clock.ElapsedMilliseconds} ms");
     }
+
+    [Fact]
+    public void Rotating_a_photo_swaps_its_shown_size_and_comes_back_after_four_turns()
+    {
+        var id = Add("a.jpg");
+        var before = _db.Photos(new())[0];
+        _db.AddToAlbum(_db.CreateAlbum("Mare"), [id]);
+
+        _db.Rotate([id]);
+
+        var turned = _db.Photos(new())[0];
+        Assert.Equal((before.Height, before.Width, 90), (turned.Width, turned.Height, turned.Rotation));
+        Assert.Equal((before.Fingerprint, 90), (_db.Albums()[0].Cover, _db.Albums()[0].CoverRotation));
+        _db.Rotate([id]);
+        Assert.Equal((before.Width, before.Height, 180), (_db.Photos(new())[0].Width, _db.Photos(new())[0].Height, _db.Photos(new())[0].Rotation));
+        _db.Rotate([id]);
+        _db.Rotate([id]);
+        Assert.Equal(before, _db.Photos(new())[0]);
+    }
 }

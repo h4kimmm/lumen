@@ -31,6 +31,12 @@ public sealed partial class MainWindow
         Refresh();
     }
 
+    private void Rotate(PhotoItem photo)
+    {
+        _library?.Rotate(new[] { photo.Id });
+        Refresh();
+    }
+
     private void ShowPhotoMenu(PhotoItem photo, FrameworkElement at, Point point)
     {
         if (_library is null) return;
@@ -38,6 +44,7 @@ public sealed partial class MainWindow
         var favorite = new ToggleMenuFlyoutItem { Text = Texts.Get("FavoriteMenu"), IsChecked = photo.IsFavorite, KeyboardAcceleratorTextOverride = "F" };
         favorite.Click += (_, _) => ToggleFavorite(photo);
         menu.Items.Add(favorite);
+        menu.Items.Add(Item("Rotate", () => { Rotate(photo); return Task.CompletedTask; }));
 
         var albums = new MenuFlyoutSubItem { Text = Texts.Get("AddToAlbum") };
         foreach (var album in _library.Albums())

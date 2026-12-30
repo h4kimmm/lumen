@@ -87,6 +87,8 @@ function Interagisci($p) {
     Start-Sleep 2; $null = Trova $finestra 'Torna alle foto (Esc)'; Tasti '{RIGHT}'
   }
   Passo 'ingrandita' { Punta 600 400; [Prova.Mouse]::mouse_event(0x800, 0, 0, 120 * 8, [IntPtr]::Zero); Start-Sleep 2 }
+  Passo 'girata' { Tasti '0'; Tasti 'r'; Tasti 'i'; $null = Trova $finestra 'Nascondi informazioni' }
+  Passo 'comandi-nascosti' { Tasti 'i'; Tasti 'r'; Tasti 'r'; Tasti 'r'; Start-Sleep 4 }
   Passo 'schermo-intero' { Tasti '0'; Tasti '{F11}'; Start-Sleep 1 }
   Passo 'ritorno' {
     Tasti '{ESC}'; $b = (Trova $finestra 'Torna alle foto (Esc)').Current.BoundingRectangle

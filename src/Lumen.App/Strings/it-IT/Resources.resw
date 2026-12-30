@@ -75,5 +75,10 @@
   <data name="BackToPhotos"><value>Torna alle foto (Esc)</value></data>
   <data name="PreviousPhoto"><value>Foto precedente</value></data>
   <data name="NextPhoto"><value>Foto successiva</value></data>
+  <data name="Rotate"><value>Ruota</value></data>
+  <data name="PhotoPosition"><value>{0} di {1}</value></data>
+  <data name="Zoom"><value>Zoom</value></data>
+  <data name="FullScreen"><value>Schermo intero (F11)</value></data>
+  <data name="ExitFullScreen"><value>Esci da schermo intero (F11)</value></data>
   <data name="PhotoUnreadable"><value>LUMEN non riesce ad aprire questo file</value></data>
 </root>

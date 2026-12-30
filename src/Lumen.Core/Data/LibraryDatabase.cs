@@ -186,7 +186,8 @@ public sealed partial class LibraryDatabase : IDisposable
         Run("""
             UPDATE photos SET
                 favorite=max(favorite, (SELECT favorite FROM photos WHERE id=$from)),
-                added_at=min(added_at, (SELECT added_at FROM photos WHERE id=$from))
+                added_at=min(added_at, (SELECT added_at FROM photos WHERE id=$from)),
+                rotation=iif(rotation=0, (SELECT rotation FROM photos WHERE id=$from), rotation)
             WHERE id=$to;
             INSERT OR IGNORE INTO album_photos(album_id, photo_id) SELECT album_id, $to FROM album_photos WHERE photo_id=$from;
             INSERT OR IGNORE INTO photo_tags(tag_id, photo_id) SELECT tag_id, $to FROM photo_tags WHERE photo_id=$from;

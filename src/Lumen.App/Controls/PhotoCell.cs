@@ -17,7 +17,7 @@ public sealed partial class PhotoCell : UserControl
     private const string HeartGlyph = "\uEB51", FullHeartGlyph = "\uEB52", CloudGlyph = "\uE753", BrokenGlyph = "\uE91B";
     private static readonly UISettings Settings = new();
 
-    private readonly Image _image = new() { Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TurnedImage _image = new();
     private readonly FontIcon _heartIcon = new() { Glyph = HeartGlyph, FontSize = 14, Foreground = new SolidColorBrush(Microsoft.UI.Colors.White) };
     private readonly Button _heart = new() { Style = Styled("HeartButton"), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Collapsed };
     private readonly FontIcon _state = Icon(BrokenGlyph, 22, HorizontalAlignment.Center);
@@ -66,6 +66,7 @@ public sealed partial class PhotoCell : UserControl
         Index = index;
         ShowHeart();
         SetSelected(selected);
+        _image.Turn = photo.Rotation;
         AutomationProperties.SetName(this, Describe(photo));
         if (sameImage) return;
 
@@ -113,7 +114,7 @@ public sealed partial class PhotoCell : UserControl
         _loading?.Cancel();
         _loading?.Dispose();
         _loading = null;
-        _image.Source = null;
+        _image.Image.Source = null;
         _state.Visibility = Visibility.Collapsed;
         _shown = null;
         _heart.Visibility = Visibility.Collapsed;
@@ -132,10 +133,10 @@ public sealed partial class PhotoCell : UserControl
                 ShowState(BrokenGlyph);
                 return;
             }
-            var bitmap = new BitmapImage { DecodePixelType = DecodePixelType.Logical, DecodePixelHeight = (int)Math.Clamp(ActualHeight, 160, 480) };
+            var bitmap = new BitmapImage { DecodePixelType = DecodePixelType.Logical, DecodePixelHeight = (int)Math.Clamp(_image.Turn % 180 == 0 ? ActualHeight : ActualWidth, 160, 480) };
             bitmap.ImageFailed += (_, _) => { if (!ct.IsCancellationRequested) ShowState(BrokenGlyph); };
             bitmap.UriSource = new Uri(path);
-            _image.Source = bitmap;
+            _image.Image.Source = bitmap;
             if (!ready && Settings.AnimationsEnabled) FadeIn();
         }
         catch (OperationCanceledException) { }

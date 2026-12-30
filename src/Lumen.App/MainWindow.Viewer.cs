@@ -1,3 +1,4 @@
+using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 
 namespace Lumen.App;
@@ -5,6 +6,8 @@ namespace Lumen.App;
 /// <summary>Il passaggio dalla griglia alla foto e ritorno.</summary>
 public sealed partial class MainWindow
 {
+    private InputNonClientPointerSource? _titleBarPointer;
+
     private bool IsFullScreen => AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
 
     private void PrepareViewer()
@@ -12,9 +15,15 @@ public sealed partial class MainWindow
         Gallery.OpenRequested += index =>
         {
             Viewer.Open(Gallery.Photos, index, _library!.Thumbnails, PathOf);
+            // I pulsanti di Windows devono leggersi sul fondo scuro.
+            AppWindow.TitleBar.PreferredTheme = TitleBarTheme.Dark;
         };
         Viewer.TitleBarChanged += LetClicksThrough;
         Viewer.FavoriteToggled += ToggleFavorite;
+        Viewer.RotateRequested += Rotate;
+        // Sulla barra del titolo il mouse lo segue Windows, non la foto.
+        _titleBarPointer = InputNonClientPointerSource.GetForWindowId(AppWindow.Id);
+        _titleBarPointer.PointerMoved += (_, _) => Viewer.Wake();
         Viewer.FullScreenRequested += () => SetFullScreen(!IsFullScreen);
         Viewer.CloseRequested += () =>
         {
@@ -22,6 +31,7 @@ public sealed partial class MainWindow
             if (IsFullScreen) { SetFullScreen(false); return; }
             var last = Viewer.Photo;
             Viewer.Close();
+            AppWindow.TitleBar.PreferredTheme = TitleBarTheme.UseDefaultAppMode;
             LetClicksThrough();
             Gallery.Return(last?.Id);
         };

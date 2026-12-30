@@ -8,10 +8,11 @@ public sealed record LibraryFolder(long Id, string Path);
 /// <summary>
 /// Una foto così come la vede l'interfaccia. File identici sono una foto sola: cartella e percorso
 /// indicano la copia mostrata, <paramref name="Copies"/> quante sono in tutto.
+/// Larghezza e altezza tengono già conto di <paramref name="Rotation"/>, i gradi in senso orario scelti in LUMEN.
 /// </summary>
 public sealed record PhotoItem(
     long Id, long FolderId, string RelativePath, string? Fingerprint,
-    DateTime TakenAt, int Width, int Height, bool IsFavorite, bool IsCloudOnly, int Copies = 1);
+    DateTime TakenAt, int Width, int Height, bool IsFavorite, bool IsCloudOnly, int Copies = 1, int Rotation = 0);
 
 /// <summary>Uno dei file che contengono la stessa foto.</summary>
 public sealed record PhotoFile(long Id, long FolderId, string FolderPath, string RelativePath, bool IsCloudOnly)
@@ -20,7 +21,7 @@ public sealed record PhotoFile(long Id, long FolderId, string FolderPath, string
 }
 
 /// <param name="Cover">Impronta della foto più recente, per la miniatura.</param>
-public sealed record Album(long Id, string Name, int Count, string? Cover = null);
+public sealed record Album(long Id, string Name, int Count, string? Cover = null, int CoverRotation = 0);
 public sealed record LibraryCounts(int All, int Favorites, int Recent);
 public sealed record Category(long Id, string Name);
 

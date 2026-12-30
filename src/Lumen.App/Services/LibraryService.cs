@@ -53,6 +53,8 @@ public sealed class LibraryService : IDisposable
     public void RemoveFromAlbum(long album, IEnumerable<long> photos) => _db.RemoveFromAlbum(album, photos);
     public void SetFavorite(long id, bool favorite) => _db.SetFavorite(id, favorite);
 
+    public void Rotate(IEnumerable<long> photos) => _db.Rotate(photos);
+
     public FolderAddStatus AddFolder(string path)
     {
         var status = _db.AddFolder(path).Status;
