@@ -17,8 +17,12 @@ public static class PhotoPixels
     /// <param name="scaleFor">Date le misure, quanto ridurre la foto già in lettura. Non si ingrandisce mai.</param>
     public static async Task<Loaded> ReadAsync(string path, Func<int, int, double> scaleFor, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        var decoder = await BitmapDecoder.CreateAsync(input.AsRandomAccessStream()).AsTask(ct).ConfigureAwait(false);
+        // Mai passare "ct" a queste due chiamate: GetPixelDataAsync, se annullata mentre finisce, fa cadere tutto il programma
+        // (accesso non valido in Windows.Graphics.dll). Si lasciano finire e si scarta il risultato.
+        var decoder = await BitmapDecoder.CreateAsync(input.AsRandomAccessStream()).AsTask().ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
         var (fullWidth, fullHeight) = ((int)decoder.OrientedPixelWidth, (int)decoder.OrientedPixelHeight);
         var scale = Math.Min(1, scaleFor(fullWidth, fullHeight));
         // Le misure ridotte sono quelle prima della rotazione EXIF.
@@ -29,7 +33,8 @@ public static class PhotoPixels
             InterpolationMode = BitmapInterpolationMode.Fant,
         };
         var data = await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Straight, transform,
-            ExifOrientationMode.RespectExifOrientation, ColorManagementMode.ColorManageToSRgb).AsTask(ct).ConfigureAwait(false);
+            ExifOrientationMode.RespectExifOrientation, ColorManagementMode.ColorManageToSRgb).AsTask().ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
         var turned = decoder.OrientedPixelWidth != decoder.PixelWidth;
         var (width, height) = turned ? (transform.ScaledHeight, transform.ScaledWidth) : (transform.ScaledWidth, transform.ScaledHeight);
         return new(new Pixels(data.DetachPixelData(), (int)width, (int)height), fullWidth, fullHeight);
