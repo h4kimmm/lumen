@@ -26,6 +26,11 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet publish src/Lumen.App -c Release -r win-x64 -p:Platform=x64 -o artifacts/app
+      - name: Stili e testi presenti
+        shell: pwsh
+        run: |
+          Get-ChildItem artifacts/app -Filter *.pri | Format-Table Name, Length
+          if (-not (Test-Path artifacts/app/Lumen.pri) -and -not (Test-Path artifacts/app/resources.pri)) { throw 'Manca Lumen.pri' }
       - name: Prova di avvio
         shell: pwsh
         run: ./build/prova-avvio.ps1 -Exe (Resolve-Path artifacts/app/Lumen.exe) -Out artifacts/schermate
