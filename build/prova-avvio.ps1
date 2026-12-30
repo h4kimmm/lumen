@@ -26,13 +26,15 @@ foreach ($tema in 'chiaro', 'scuro') {
   $area = [Windows.Forms.Screen]::PrimaryScreen.Bounds
   $bmp = [Drawing.Bitmap]::new($area.Width, $area.Height); $g = [Drawing.Graphics]::FromImage($bmp)
   $g.CopyFromScreen($area.Location, [Drawing.Point]::Empty, $area.Size); $bmp.Save("$Out\$tema.png"); $g.Dispose(); $bmp.Dispose()
+  $log = "$env:LUMEN_DATA\lumen.log"
   if ($p.HasExited) {
+    if (Test-Path $log) { Get-Content $log }
     Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-2)} -ErrorAction SilentlyContinue | Select-Object -First 5 | Format-List Message
     throw "LUMEN si è chiusa da sola (codice $($p.ExitCode))"
   }
   "$tema`: memoria $([math]::Round($p.WorkingSet64 / 1MB)) MB, anteprime $((Get-ChildItem "$env:LUMEN_DATA\Anteprime" -Recurse -File).Count)"
   $null = $p.CloseMainWindow(); if (-not $p.WaitForExit(8000)) { $p.Kill() }
-  $log = "$env:LUMEN_DATA\lumen.log"; if (Test-Path $log) { Get-Content $log; throw 'LUMEN ha registrato errori' }
+  if (Test-Path $log) { Get-Content $log; throw 'LUMEN ha registrato errori' }
 }
 $dopo = Get-ChildItem $foto -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Path) $($_.Hash)" }
 if (Compare-Object $prima $dopo) { throw 'Gli originali sono cambiati' }

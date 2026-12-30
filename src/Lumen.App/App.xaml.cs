@@ -15,7 +15,16 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        _window = new MainWindow();
-        _window.Activate();
+        try
+        {
+            _window = new MainWindow();
+            _window.Activate();
+        }
+        catch (Exception e)
+        {
+            // Senza questa riga Windows chiude l'app senza dire quale errore l'ha fermata.
+            Log.Write(e);
+            throw;
+        }
     }
 }
