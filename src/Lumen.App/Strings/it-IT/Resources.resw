@@ -167,9 +167,6 @@
   <data name="SmartHint"><value>{0} adesso. Quelle nuove che rispettano le regole entrano da sole.</value></data>
   <data name="EmptySmartAlbumBody"><value>Nessuna foto rispetta le regole di questo album. Quelle nuove che le rispettano entreranno da sole.</value></data>
   <data name="ChosenOne"><value>1 scelta</value></data>
-<<<<<<< HEAD
-
-=======
   <data name="Shot"><value>Scatto</value></data>
   <data name="Camera"><value>Fotocamera</value></data>
   <data name="Lens"><value>Obiettivo</value></data>
@@ -181,7 +178,6 @@
   <data name="AddTo"><value>Aggiungi a "{0}"</value></data>
   <data name="SizeLabel.Text"><value>Grandezza</value></data>
   <data name="SizeSlider.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name"><value>Grandezza delle foto</value></data>
->>>>>>> origin/main
   <data name="Contact"><value>Scrivi a LUMEN</value></data>
   <data name="ContactNote"><value>LUMEN prepara un'email per {0} e la apre nel tuo programma di posta: la invii tu da lì. In fondo aggiunge la versione di LUMEN e di Windows.</value></data>
   <data name="ContactTopic.Header"><value>Argomento</value></data>
