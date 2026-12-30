@@ -20,7 +20,7 @@
 
         <ListView x:Name="Sidebar" Grid.Row="1" Margin="12,0,12,62" SelectionMode="Single" SelectionChanged="OnSidebarChanged">
             <ListView.Resources>
-                <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="Transparent" />
+                <x:Boolean x:Key="ListViewItemSelectionIndicatorVisualEnabled">False</x:Boolean>
             </ListView.Resources>
             <ListView.ItemContainerTransitions>
                 <TransitionCollection />
@@ -58,7 +58,7 @@
                 <ColumnDefinition Width="80" />
             </Grid.ColumnDefinitions>
             <controls:GalleryView x:Name="Gallery" Margin="28,0,0,0" />
-            <controls:TimelineRail x:Name="Timeline" Grid.Column="1" Margin="0,16,0,16" />
+            <controls:TimelineRail x:Name="Timeline" Grid.Column="1" Margin="0,16,0,16" UseSystemFocusVisuals="True" />
         </Grid>
 
         <StackPanel x:Name="Empty" Grid.Row="1" Grid.Column="1" MaxWidth="420" Spacing="10" Margin="28,0,28,64" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">

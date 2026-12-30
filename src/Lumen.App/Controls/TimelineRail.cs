@@ -2,9 +2,12 @@ using Lumen.App.Services;
 using Lumen.Core.Layout;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Windows.System;
 
 namespace Lumen.App.Controls;
 
@@ -22,7 +25,9 @@ public sealed partial class TimelineRail : UserControl
 
     public TimelineRail()
     {
-        IsTabStop = false;
+        IsTabStop = true;
+        AutomationProperties.SetName(this, Texts.Get("TimelineName"));
+        KeyDown += OnKeyDown;
         Content = _canvas;
         SizeChanged += (_, _) => Draw();
         _canvas.PointerPressed += (_, e) => { _canvas.CapturePointer(e.Pointer); Go(e); };
@@ -45,7 +50,72 @@ public sealed partial class TimelineRail : UserControl
         if (_current >= 0 && _current < _marks.Count) Mark(_current, false);
         _current = index;
         Mark(index, true);
-        AutomationProperties.SetName(this, Label(index));
+        (FrameworkElementAutomationPeer.FromElement(this) as RailPeer)?.Moved();
+    }
+
+    private void OnKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (_marks.Count == 0) return;
+        int? target = e.Key switch
+        {
+            VirtualKey.Up or VirtualKey.Left => _current - 1,
+            VirtualKey.Down or VirtualKey.Right => _current + 1,
+            VirtualKey.PageUp => YearFrom(-1),
+            VirtualKey.PageDown => YearFrom(1),
+            VirtualKey.Home => 0,
+            VirtualKey.End => _months.Count - 1,
+            _ => null,
+        };
+        if (target is null) return;
+        e.Handled = true;
+        GoTo(target.Value);
+    }
+
+    /// <summary>Il primo mese mostrato dell'anno accanto.</summary>
+    private int YearFrom(int direction)
+    {
+        var years = _months.Select(m => m.Year).Distinct().ToList();
+        var year = years[Math.Clamp(years.IndexOf(_months[_current].Year) + direction, 0, years.Count - 1)];
+        return Enumerable.Range(0, _months.Count).First(i => _months[i].Year == year);
+    }
+
+    private void GoTo(int index)
+    {
+        if (_marks.Count == 0) return;
+        index = Math.Clamp(index, 0, _months.Count - 1);
+        Navigate?.Invoke(_months[index].Top);
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new RailPeer(this);
+
+    /// <summary>Per l'Assistente vocale è un cursore: il valore è il numero del mese, il testo dice quale.</summary>
+    private sealed partial class RailPeer(TimelineRail owner) : FrameworkElementAutomationPeer(owner), IRangeValueProvider, IValueProvider
+    {
+        private double _last;
+
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Slider;
+        protected override string GetClassNameCore() => nameof(TimelineRail);
+        protected override object? GetPatternCore(PatternInterface pattern) =>
+            pattern is PatternInterface.RangeValue or PatternInterface.Value ? this : base.GetPatternCore(pattern);
+
+        public bool IsReadOnly => false;
+        public double Minimum => 0;
+        public double Maximum => Math.Max(0, owner._months.Count - 1);
+        public double SmallChange => 1;
+        public double LargeChange => 12;
+        public double Value => Math.Max(0, owner._current);
+        string IValueProvider.Value => owner._current < 0 || owner._current >= owner._months.Count ? "" : owner.Label(owner._current);
+        public void SetValue(double value) => owner.GoTo((int)Math.Round(value));
+        public void SetValue(string value) { }
+
+        public void Moved()
+        {
+            RaisePropertyChangedEvent(RangeValuePatternIdentifiers.ValueProperty, _last, Value);
+            _last = Value;
+            // Solo se è l'utente a muovere la linea: durante lo scorrimento della griglia sarebbe un disturbo.
+            if (owner.FocusState != FocusState.Unfocused)
+                RaiseNotificationEvent(AutomationNotificationKind.Other, AutomationNotificationProcessing.MostRecent, ((IValueProvider)this).Value, "mese");
+        }
     }
 
     private void Draw()

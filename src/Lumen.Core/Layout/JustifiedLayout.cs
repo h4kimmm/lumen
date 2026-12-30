@@ -4,10 +4,11 @@ namespace Lumen.Core.Layout;
 
 public enum BlockKind { Month, Day, Row }
 
-/// <summary>Una fascia orizzontale della galleria: intestazione oppure riga di foto.</summary>
+/// <summary>Una fascia della galleria: intestazione di mese, di giorno, oppure riga di foto.</summary>
+/// <param name="X">Più giorni piccoli stanno sulla stessa riga: ognuno ha la sua intestazione, alla stessa altezza.</param>
 /// <param name="First">Indice della prima foto.</param>
 /// <param name="Count">Foto della riga, o foto del giorno per un'intestazione.</param>
-public sealed record GalleryBlock(BlockKind Kind, double Top, double Height, DateOnly Date, int First, int Count);
+public sealed record GalleryBlock(BlockKind Kind, double Top, double Height, DateOnly Date, int First, int Count, double X = 0, double Width = 0);
 
 public sealed record GalleryLayout(IReadOnlyList<GalleryBlock> Blocks, double[] CellX, double[] CellWidth, double TotalHeight)
 {
@@ -19,6 +20,16 @@ public sealed record GalleryLayout(IReadOnlyList<GalleryBlock> Blocks, double[] 
         var start = FirstWhere(b => b.Top + b.Height > top);
         var end = FirstWhere(b => b.Top >= bottom);
         return start..Math.Max(start, end);
+    }
+
+    /// <summary>L'intestazione del mese che copre la posizione indicata e, se c'è, quella del mese dopo.</summary>
+    public (GalleryBlock? Current, GalleryBlock? Next) MonthAt(double offset)
+    {
+        var after = FirstWhere(b => b.Top > offset);
+        GalleryBlock? current = null, next = null;
+        for (var i = after - 1; i >= 0 && current is null; i--) if (Blocks[i].Kind == BlockKind.Month) current = Blocks[i];
+        for (var i = after; i < Blocks.Count && next is null; i++) if (Blocks[i].Kind == BlockKind.Month) next = Blocks[i];
+        return (current, next);
     }
 
     private int FirstWhere(Func<GalleryBlock, bool> condition)
@@ -33,12 +44,20 @@ public sealed record GalleryLayout(IReadOnlyList<GalleryBlock> Blocks, double[] 
     }
 }
 
-/// <summary>Righe a larghezza piena che rispettano le proporzioni di ogni foto, divise per mese e giorno.</summary>
+/// <summary>
+/// Righe che rispettano le proporzioni di ogni foto, divise per mese e giorno. I giorni con poche foto
+/// si affiancano sulla stessa riga, altrimenti la galleria sarebbe quasi tutta vuota.
+/// </summary>
 public static class JustifiedLayout
 {
-    public const double MonthHeight = 60, DayHeight = 32, DayGap = 26;
+    public const double MonthHeight = 60, DayHeight = 32, BandGap = 26, DaySpacing = 24;
+    // Sotto questa larghezza "Mercoledì 30, 12 foto" non si legge più.
+    public const double MinDayWidth = 180;
     // Panorami e strisce estreme vengono ritagliati nell'anteprima, altrimenti renderebbero illeggibile la riga.
     private const double MinRatio = 0.4, MaxRatio = 3.2, UnknownRatio = 4.0 / 3;
+    private const double MinScale = 0.85, MaxScale = 1.25;
+
+    private readonly record struct Day(DateOnly Date, int First, int Count, double Ratios);
 
     /// <param name="photos">Ordinate dalla più recente.</param>
     public static GalleryLayout Build(IReadOnlyList<PhotoItem> photos, double width, double targetHeight, double gap)
@@ -48,32 +67,80 @@ public static class JustifiedLayout
         var x = new double[photos.Count];
         var w = new double[photos.Count];
         double y = 0;
-        var index = 0;
-        (int, int) month = default;
 
-        while (index < photos.Count)
+        var days = Days(photos);
+        for (var d = 0; d < days.Count;)
         {
-            var day = DateOnly.FromDateTime(photos[index].TakenAt);
-            var end = index;
-            while (end < photos.Count && DateOnly.FromDateTime(photos[end].TakenAt) == day) end++;
+            var day = days[d];
+            if (d == 0 || !SameMonth(days[d - 1].Date, day.Date)) Add(BlockKind.Month, MonthHeight, day.Date, day.First, 0, 0, width);
 
-            if (month != (day.Year, day.Month))
+            var together = 1;
+            while (d + together < days.Count && SameMonth(day.Date, days[d + together].Date) && BandWidth(d, together + 1, MinScale) <= width) together++;
+
+            if (together == 1 && BandWidth(d, 1, MinScale) > width)
             {
-                month = (day.Year, day.Month);
-                Add(BlockKind.Month, MonthHeight, day, index, 0);
+                Add(BlockKind.Day, DayHeight, day.Date, day.First, day.Count, 0, width);
+                for (var i = day.First; i < day.First + day.Count;) i = Row(i, day.First + day.Count, day.Date);
+                y -= gap;
             }
-            Add(BlockKind.Day, DayHeight, day, index, end - index);
-            while (index < end) index = Row(index, end, day);
-            y += DayGap - gap;
+            else Band(d, together);
+            y += BandGap;
+            d += together;
         }
         return new GalleryLayout(blocks, x, w, y);
 
-        void Add(BlockKind kind, double height, DateOnly date, int first, int count)
+        void Add(BlockKind kind, double height, DateOnly date, int first, int count, double left, double span)
         {
-            blocks.Add(new GalleryBlock(kind, y, height, date, first, count));
+            blocks.Add(new GalleryBlock(kind, y, height, date, first, count, left, span));
             y += height;
         }
 
+        double PhotosWidth(Day day, double scale) => day.Ratios * targetHeight * scale + gap * (day.Count - 1);
+
+        double BandWidth(int from, int count, double scale)
+        {
+            var total = DaySpacing * (count - 1);
+            for (var i = from; i < from + count; i++) total += Math.Max(MinDayWidth, PhotosWidth(days[i], scale));
+            return total;
+        }
+
+        // Uno o più giorni interi sulla stessa riga.
+        void Band(int from, int count)
+        {
+            // La riga arriva al bordo solo se basta un ritocco dell'altezza: una foto sola non va ingigantita.
+            double scale = 1;
+            if (BandWidth(from, count, MaxScale) >= width)
+            {
+                double low = MinScale, high = MaxScale;
+                for (var i = 0; i < 40; i++)
+                {
+                    scale = (low + high) / 2;
+                    if (BandWidth(from, count, scale) > width) high = scale; else low = scale;
+                }
+                scale = low;
+            }
+            double left = 0;
+            var top = y;
+            for (var i = from; i < from + count; i++)
+            {
+                var day = days[i];
+                var span = Math.Max(MinDayWidth, PhotosWidth(day, scale));
+                y = top;
+                Add(BlockKind.Day, DayHeight, day.Date, day.First, day.Count, left, span);
+                var at = left;
+                for (var p = day.First; p < day.First + day.Count; p++)
+                {
+                    x[p] = at;
+                    w[p] = Ratio(photos[p]) * targetHeight * scale;
+                    at += w[p] + gap;
+                }
+                left += span + DaySpacing;
+            }
+            var last = days[from + count - 1];
+            Add(BlockKind.Row, targetHeight * scale, days[from].Date, days[from].First, last.First + last.Count - days[from].First, 0, width);
+        }
+
+        // Una riga di un giorno che ne occupa più di una.
         int Row(int first, int end, DateOnly day)
         {
             double sum = 0, height = double.PositiveInfinity;
@@ -88,7 +155,7 @@ public static class JustifiedLayout
                 height = next;
                 last++;
             }
-            var full = last < end || height <= targetHeight * 1.25;
+            var full = last < end || height <= targetHeight * MaxScale;
             if (!full) height = targetHeight;
 
             double left = 0;
@@ -98,11 +165,27 @@ public static class JustifiedLayout
                 w[i] = full && i == last - 1 ? width - left : Ratio(photos[i]) * height;
                 left += w[i] + gap;
             }
-            Add(BlockKind.Row, height, day, first, last - first);
+            Add(BlockKind.Row, height, day, first, last - first, 0, width);
             y += gap;
             return last;
         }
     }
+
+    private static List<Day> Days(IReadOnlyList<PhotoItem> photos)
+    {
+        var days = new List<Day>();
+        for (var i = 0; i < photos.Count;)
+        {
+            var first = i;
+            var date = DateOnly.FromDateTime(photos[i].TakenAt);
+            double ratios = 0;
+            for (; i < photos.Count && DateOnly.FromDateTime(photos[i].TakenAt) == date; i++) ratios += Ratio(photos[i]);
+            days.Add(new Day(date, first, i - first, ratios));
+        }
+        return days;
+    }
+
+    private static bool SameMonth(DateOnly a, DateOnly b) => a.Year == b.Year && a.Month == b.Month;
 
     private static double Ratio(PhotoItem p) =>
         p.Width > 0 && p.Height > 0 ? Math.Clamp((double)p.Width / p.Height, MinRatio, MaxRatio) : UnknownRatio;

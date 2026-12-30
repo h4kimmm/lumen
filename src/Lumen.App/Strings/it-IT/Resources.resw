@@ -43,4 +43,10 @@
   <data name="ContactTooLong"><value>Il messaggio è troppo lungo per il programma di posta. Accorcialo, oppure copialo e invialo a {0}.</value></data>
   <data name="ContactCopyFailed"><value>Copia non riuscita. Riprova tra un momento.</value></data>
   <data name="Close"><value>Chiudi</value></data>
+  <data name="Library"><value>Libreria</value></data>
+  <data name="Gallery"><value>Foto</value></data>
+  <data name="TimelineName"><value>Linea del tempo</value></data>
+  <data name="AddFavorite"><value>Aggiungi ai preferiti (F)</value></data>
+  <data name="RemoveFavorite"><value>Togli dai preferiti (F)</value></data>
+  <data name="FavoritePhoto"><value>{0}, preferita</value></data>
 </root>

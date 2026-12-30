@@ -14,15 +14,19 @@ namespace Lumen.App.Controls;
 /// <summary>Una foto nella griglia. Viene riusata per foto diverse mentre si scorre.</summary>
 public sealed partial class PhotoCell : UserControl
 {
-    private const string HeartGlyph = "\uEB52", CloudGlyph = "\uE753", BrokenGlyph = "\uE91B";
+    private const string HeartGlyph = "\uEB51", FullHeartGlyph = "\uEB52", CloudGlyph = "\uE753", BrokenGlyph = "\uE91B";
     private static readonly UISettings Settings = new();
 
     private readonly Image _image = new() { Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-    private readonly FontIcon _heart = Icon(HeartGlyph, 15, HorizontalAlignment.Left);
+    private readonly FontIcon _heartIcon = new() { Glyph = HeartGlyph, FontSize = 14, Foreground = new SolidColorBrush(Microsoft.UI.Colors.White) };
+    private readonly Button _heart = new() { Style = Styled("HeartButton"), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Collapsed };
     private readonly FontIcon _state = Icon(BrokenGlyph, 22, HorizontalAlignment.Center);
     private readonly Grid _selection = new() { Visibility = Visibility.Collapsed, IsHitTestVisible = false };
     private CancellationTokenSource? _loading;
     private string? _shown;
+    private bool _hovered;
+
+    public event Action<PhotoItem>? FavoriteClicked;
 
     public PhotoItem? Photo { get; private set; }
     public int Index { get; private set; }
@@ -30,9 +34,13 @@ public sealed partial class PhotoCell : UserControl
     public PhotoCell()
     {
         IsTabStop = false;
-        _heart.VerticalAlignment = VerticalAlignment.Bottom;
-        _heart.Margin = new Thickness(10, 0, 0, 9);
-        _heart.Foreground = new SolidColorBrush(Microsoft.UI.Colors.White);
+        _heart.Content = _heartIcon;
+        _heart.Click += (_, _) => { if (Photo is { } photo) FavoriteClicked?.Invoke(photo); };
+        // Il tocco sul cuore non deve anche selezionare la foto.
+        _heart.Tapped += (_, e) => e.Handled = true;
+        PointerEntered += (_, _) => Hover(true);
+        PointerExited += (_, _) => Hover(false);
+        PointerCanceled += (_, _) => Hover(false);
         _selection.Children.Add(new Border { Style = Styled("SelectionOuter") });
         _selection.Children.Add(new Border { Style = Styled("SelectionInner"), Margin = new Thickness(3) });
         var root = new Grid();
@@ -56,13 +64,14 @@ public sealed partial class PhotoCell : UserControl
         var sameImage = Photo is not null && Photo.Id == photo.Id && _shown == photo.Fingerprint && _shown is not null;
         Photo = photo;
         Index = index;
-        _heart.Visibility = photo.IsFavorite ? Visibility.Visible : Visibility.Collapsed;
+        ShowHeart();
         SetSelected(selected);
-        AutomationProperties.SetName(this, $"{Path.GetFileName(photo.RelativePath)}, {Texts.Day(DateOnly.FromDateTime(photo.TakenAt))} {Texts.Month(DateOnly.FromDateTime(photo.TakenAt))}");
+        AutomationProperties.SetName(this, Describe(photo));
         if (sameImage) return;
 
         Release();
         Photo = photo;
+        ShowHeart();
         if (photo.Fingerprint is null)
         {
             ShowState(CloudGlyph);
@@ -71,6 +80,29 @@ public sealed partial class PhotoCell : UserControl
         _shown = photo.Fingerprint;
         _loading = new CancellationTokenSource();
         _ = LoadAsync(photo.Fingerprint, thumbnails, sourcePath, _loading.Token);
+    }
+
+    public static string Describe(PhotoItem photo)
+    {
+        var date = DateOnly.FromDateTime(photo.TakenAt);
+        var text = $"{Path.GetFileName(photo.RelativePath)}, {Texts.Day(date)} {Texts.Month(date)}";
+        return photo.IsFavorite ? Texts.Format("FavoritePhoto", text) : text;
+    }
+
+    private void Hover(bool hovered)
+    {
+        _hovered = hovered;
+        ShowHeart();
+    }
+
+    private void ShowHeart()
+    {
+        if (Photo is null) return;
+        _heart.Visibility = _hovered || Photo.IsFavorite ? Visibility.Visible : Visibility.Collapsed;
+        _heartIcon.Glyph = Photo.IsFavorite ? FullHeartGlyph : HeartGlyph;
+        var name = Texts.Get(Photo.IsFavorite ? "RemoveFavorite" : "AddFavorite");
+        AutomationProperties.SetName(_heart, name);
+        ToolTipService.SetToolTip(_heart, name);
     }
 
     public void SetSelected(bool selected) => _selection.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
@@ -84,6 +116,7 @@ public sealed partial class PhotoCell : UserControl
         _image.Source = null;
         _state.Visibility = Visibility.Collapsed;
         _shown = null;
+        _heart.Visibility = Visibility.Collapsed;
         Photo = null;
     }
 

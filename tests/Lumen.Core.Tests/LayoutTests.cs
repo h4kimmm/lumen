@@ -6,6 +6,74 @@ namespace Lumen.Core.Tests;
 
 public class LayoutTests
 {
+    /// <summary>Controlla le regole valide per qualunque galleria e restituisce quanta parte è coperta da foto.</summary>
+    private static double Check(IReadOnlyList<PhotoItem> photos, GalleryLayout layout, double width)
+    {
+        double y = 0, bottom = 0, covered = 0;
+        var next = 0;
+        foreach (var block in layout.Blocks)
+        {
+            Assert.True(block.Top >= y - 0.001 && block.Top + block.Height >= bottom - 0.001, "blocchi fuori ordine");
+            (y, bottom) = (block.Top, block.Top + block.Height);
+            Assert.InRange(block.X + block.Width, 0, width + 0.001);
+            if (block.Kind == BlockKind.Day)
+            {
+                // Ogni intestazione sta sopra la prima foto del suo giorno e porta la data giusta.
+                Assert.Equal(block.X, layout.CellX[block.First], 3);
+                Assert.Equal(block.Date, DateOnly.FromDateTime(photos[block.First].TakenAt));
+            }
+            if (block.Kind != BlockKind.Row) continue;
+            Assert.Equal(next, block.First);
+            next += block.Count;
+            for (var i = block.First; i < next; i++)
+            {
+                Assert.True(layout.CellWidth[i] > 0);
+                Assert.True(layout.CellX[i] + layout.CellWidth[i] <= width + 0.001);
+                if (i > block.First) Assert.True(layout.CellX[i] >= layout.CellX[i - 1] + layout.CellWidth[i - 1], "foto sovrapposte");
+                covered += layout.CellWidth[i] * block.Height;
+            }
+        }
+        Assert.Equal(photos.Count, next);
+        Assert.True(layout.TotalHeight >= bottom);
+        return covered / (width * layout.TotalHeight);
+    }
+
+    [Theory, InlineData(1, 0.55), InlineData(2, 0.6), InlineData(3, 0.55), InlineData(5, 0.6)]
+    public void Days_with_few_photos_share_rows(int perDay, double atLeast)
+    {
+        var photos = Enumerable.Range(0, 400).Select(i => Sample.Item(i, Sample.Day.AddDays(-(i / perDay)), i % 3 == 0 ? 300 : 400, i % 3 == 0 ? 400 : 300)).ToList();
+        var layout = JustifiedLayout.Build(photos, 1104, 230, 4);
+        var filled = Check(photos, layout, 1104);
+        Assert.True(filled >= atLeast, $"coperto {filled:P0}");
+        Assert.Equal((400 + perDay - 1) / perDay, layout.Blocks.Count(b => b.Kind == BlockKind.Day));
+    }
+
+    [Fact]
+    public void Headers_of_days_on_the_same_row_never_overlap()
+    {
+        var photos = Enumerable.Range(0, 200).Select(i => Sample.Item(i, Sample.Day.AddDays(-i), 300, 900)).ToList();
+        var layout = JustifiedLayout.Build(photos, 1104, 230, 4);
+        Check(photos, layout, 1104);
+        foreach (var row in layout.Blocks.Where(b => b.Kind == BlockKind.Day).GroupBy(b => b.Top))
+        {
+            Assert.All(row, h => Assert.True(h.Width >= JustifiedLayout.MinDayWidth));
+            var ordered = row.ToList();
+            for (var i = 1; i < ordered.Count; i++) Assert.True(ordered[i].X >= ordered[i - 1].X + ordered[i - 1].Width);
+        }
+    }
+
+    [Fact]
+    public void Month_at_follows_the_scroll()
+    {
+        var layout = JustifiedLayout.Build(Photos(400, 3), 900, 200, 4);
+        var months = layout.Blocks.Where(b => b.Kind == BlockKind.Month).ToList();
+        Assert.Equal((months[0], months[1]), layout.MonthAt(0));
+        Assert.Equal((months[0], months[1]), layout.MonthAt(months[1].Top - 1));
+        Assert.Equal((months[1], months[2]), layout.MonthAt(months[1].Top));
+        Assert.Equal((months[^1], null), layout.MonthAt(layout.TotalHeight));
+        Assert.Equal((null, null), GalleryLayout.Empty.MonthAt(0));
+    }
+
     private static List<PhotoItem> Photos(int count, int perDay = 9)
     {
         var random = new Random(5);
@@ -20,25 +88,13 @@ public class LayoutTests
     [Theory, InlineData(1104), InlineData(420), InlineData(2400.5)]
     public void Rows_fill_the_width_and_cover_every_photo_once(double width)
     {
-        var layout = JustifiedLayout.Build(Photos(500), width, 220, 4);
-        var next = 0;
-        var y = 0.0;
-        foreach (var block in layout.Blocks)
+        foreach (var perDay in new[] { 1, 4, 9, 60 })
         {
-            Assert.True(block.Top >= y - 0.001);
-            y = block.Top + block.Height;
-            if (block.Kind != BlockKind.Row) continue;
-            Assert.Equal(next, block.First);
-            next += block.Count;
-            var last = next - 1;
-            var right = layout.CellX[last] + layout.CellWidth[last];
-            Assert.True(right <= width + 0.001);
-            Assert.True(Math.Abs(right - width) < 0.001 || Math.Abs(block.Height - 220) < 0.001);
-            Assert.All(Enumerable.Range(block.First, block.Count), i => Assert.True(layout.CellWidth[i] > 0));
-            Assert.True(block.Height <= 220 * 2.6, $"riga alta {block.Height}");
+            var photos = Photos(500, perDay);
+            var layout = JustifiedLayout.Build(photos, width, 220, 4);
+            Check(photos, layout, width);
+            Assert.All(layout.Blocks.Where(b => b.Kind == BlockKind.Row), b => Assert.True(b.Height <= 220 * 2.6, $"riga alta {b.Height}"));
         }
-        Assert.Equal(500, next);
-        Assert.True(layout.TotalHeight >= y);
     }
 
     [Fact]
@@ -53,7 +109,7 @@ public class LayoutTests
     public void Headers_follow_months_and_days()
     {
         var layout = JustifiedLayout.Build([Sample.Item(1, Sample.Day), Sample.Item(2, Sample.Day.AddDays(-7)), Sample.Item(3, Sample.Day.AddMonths(-1))], 800, 200, 4);
-        Assert.Equal([BlockKind.Month, BlockKind.Day, BlockKind.Row, BlockKind.Day, BlockKind.Row, BlockKind.Month, BlockKind.Day, BlockKind.Row],
+        Assert.Equal([BlockKind.Month, BlockKind.Day, BlockKind.Day, BlockKind.Row, BlockKind.Month, BlockKind.Day, BlockKind.Row],
             layout.Blocks.Select(b => b.Kind));
     }
 
