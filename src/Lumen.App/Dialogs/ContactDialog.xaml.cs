@@ -9,12 +9,13 @@ using Windows.ApplicationModel.DataTransfer;
 
 namespace Lumen.App.Dialogs;
 
-/// <summary>Prepara un messaggio per chi sviluppa LUMEN. A spedirlo è il programma di posta di chi scrive.</summary>
+/// <summary>
+/// Prepara un messaggio per chi sviluppa LUMEN. A spedirlo è il programma di posta di chi scrive.
+/// LUMEN non può sapere se l'email è partita, quindi non cancella mai il testo da sola.
+/// </summary>
 public sealed partial class ContactDialog : ContentDialog
 {
     private const string Address = "h4kimbara@gmail.com";
-
-    private bool _handedOver;
 
     public ContactDialog()
     {
@@ -22,13 +23,12 @@ public sealed partial class ContactDialog : ContentDialog
         Title = Texts.Get("Contact");
         PrimaryButtonText = Texts.Get("ContactOpenMail");
         SecondaryButtonText = Texts.Get("ContactCopy");
-        CloseButtonText = Texts.Get("Cancel");
+        CloseButtonText = Texts.Get("Close");
         Note.Text = Texts.Format("ContactNote", Address);
     }
 
     private void OnOpenMail(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
-        // La finestra resta aperta: se la posta non si apre, il testo non va perso.
         args.Cancel = true;
         if (Compose() is not { } message) return;
         if (message.MailLink(Address) is not { } link)
@@ -39,7 +39,7 @@ public sealed partial class ContactDialog : ContentDialog
         try
         {
             using var _ = Process.Start(new ProcessStartInfo(link.OriginalString) { UseShellExecute = true });
-            HandedOver(Texts.Get("ContactOpened"));
+            Tell(InfoBarSeverity.Informational, Texts.Format("ContactOpened", Address));
         }
         catch (Win32Exception e)
         {
@@ -58,7 +58,7 @@ public sealed partial class ContactDialog : ContentDialog
             data.SetText(message.Body);
             Clipboard.SetContent(data);
             Clipboard.Flush();
-            HandedOver(Texts.Format("ContactCopied", Address));
+            Tell(InfoBarSeverity.Success, Texts.Format("ContactCopied", Address));
         }
         catch (COMException e)
         {
@@ -80,13 +80,6 @@ public sealed partial class ContactDialog : ContentDialog
             $"LUMEN {version}, Windows {Environment.OSVersion.Version}");
     }
 
-    private void HandedOver(string text)
-    {
-        _handedOver = true;
-        CloseButtonText = Texts.Get("Close");
-        Tell(InfoBarSeverity.Success, text);
-    }
-
     private void Tell(InfoBarSeverity severity, string text)
     {
         // Chiudere e riaprire fa leggere anche il secondo avviso all'Assistente vocale.
@@ -94,15 +87,5 @@ public sealed partial class ContactDialog : ContentDialog
         Status.Severity = severity;
         Status.Message = text;
         Status.IsOpen = true;
-    }
-
-    /// <summary>Chi annulla ritrova il testo alla riapertura; chi lo ha già passato alla posta riparte da zero.</summary>
-    private void OnClosed(ContentDialog sender, ContentDialogClosedEventArgs args)
-    {
-        Status.IsOpen = false;
-        if (!_handedOver) return;
-        _handedOver = false;
-        Message.Text = "";
-        CloseButtonText = Texts.Get("Cancel");
     }
 }

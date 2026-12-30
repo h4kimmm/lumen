@@ -5,8 +5,7 @@
     Style="{StaticResource DefaultContentDialogStyle}"
     DefaultButton="Primary"
     PrimaryButtonClick="OnOpenMail"
-    SecondaryButtonClick="OnCopy"
-    Closed="OnClosed">
+    SecondaryButtonClick="OnCopy">
     <StackPanel Width="440" Spacing="16">
         <TextBlock x:Name="Note" Style="{StaticResource QuietText}" TextWrapping="Wrap" />
         <ComboBox x:Name="Topic" x:Uid="ContactTopic" SelectedIndex="0" HorizontalAlignment="Stretch">

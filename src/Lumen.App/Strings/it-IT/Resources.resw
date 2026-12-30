@@ -37,7 +37,7 @@
   <data name="ContactOpenMail"><value>Apri nella posta</value></data>
   <data name="ContactCopy"><value>Copia messaggio</value></data>
   <data name="ContactEmpty"><value>Scrivi il messaggio prima di continuare.</value></data>
-  <data name="ContactOpened"><value>L'email è pronta nel programma di posta. Inviala da lì.</value></data>
+  <data name="ContactOpened"><value>Completa l'invio nel programma di posta. Se non si è aperto, copia il messaggio e invialo a {0}.</value></data>
   <data name="ContactCopied"><value>Messaggio copiato. Incollalo in un'email a {0}.</value></data>
   <data name="ContactNoMail"><value>Nessun programma di posta si è aperto. Copia il messaggio e invialo a {0}.</value></data>
   <data name="ContactTooLong"><value>Il messaggio è troppo lungo per il programma di posta. Accorcialo, oppure copialo e invialo a {0}.</value></data>
