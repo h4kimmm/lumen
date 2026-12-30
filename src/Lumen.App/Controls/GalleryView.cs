@@ -40,11 +40,14 @@ public sealed partial class GalleryView : UserControl
     public event Action<double>? Scrolled;
     public event Action<PhotoItem>? FavoriteToggled;
     public event Action<PhotoItem>? SelectionChanged;
+    /// <summary>Doppio clic o Invio.</summary>
+    public event Action<int>? OpenRequested;
     /// <summary>Tasto destro, tasto Menu o Maiusc+F10 su una foto, con il punto in cui aprire il menu.</summary>
     public event Action<PhotoItem, FrameworkElement, Windows.Foundation.Point>? MenuRequested;
 
     public PhotoItem? Selected => IndexOf(_selectedId) is >= 0 and var index ? _photos[index] : null;
 
+    public IReadOnlyList<PhotoItem> Photos => _photos;
     public GalleryLayout Layout => _layout;
     public double Offset => _scroll.VerticalOffset;
 
@@ -57,7 +60,8 @@ public sealed partial class GalleryView : UserControl
         _scroll.IsTabStop = false;
         _month.Child = _monthText;
         _month.RenderTransform = _monthShift;
-        var root = new Grid();
+        var root = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
+        root.PointerPressed += OnPressed;
         root.Children.Add(_scroll);
         root.Children.Add(_month);
         // Il mese uscente viene spinto fuori dal bordo: senza ritaglio coprirebbe la barra del titolo.
@@ -261,6 +265,38 @@ public sealed partial class GalleryView : UserControl
         protected override string GetClassNameCore() => nameof(GalleryView);
     }
 
+    private const int DoubleClickTime = 500, DoubleClickReach = 12;
+    private (long Time, Windows.Foundation.Point At, long? Id) _lastPress;
+
+    /// <summary>
+    /// Il primo clic può aprire il pannello e stringere la griglia sotto il puntatore: il doppio clic
+    /// apre quindi la foto del primo clic, non quella finita in quel punto.
+    /// </summary>
+    private void OnPressed(object sender, PointerRoutedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(this);
+        if (!point.Properties.IsLeftButtonPressed) return;
+        var (now, at, last) = (Environment.TickCount64, point.Position, _lastPress);
+        if (last.Id is not null && now - last.Time <= DoubleClickTime && Math.Abs(at.X - last.At.X) <= DoubleClickReach && Math.Abs(at.Y - last.At.Y) <= DoubleClickReach
+            && IndexOf(last.Id) is >= 0 and var index)
+        {
+            _lastPress = default;
+            e.Handled = true;
+            Select(index, false);
+            OpenRequested?.Invoke(index);
+            return;
+        }
+        var cell = VisualTreeHelper.FindElementsInHostCoordinates(TransformToVisual(null).TransformPoint(at), _canvas).OfType<PhotoCell>().FirstOrDefault();
+        _lastPress = (now, at, cell?.Photo?.Id);
+    }
+
+    /// <summary>Si torna dal visualizzatore: la griglia è dov'era, con l'ultima foto guardata selezionata e visibile.</summary>
+    public void Return(long? id)
+    {
+        Focus(FocusState.Programmatic);
+        Select(IndexOf(id), true);
+    }
+
     private void OnContextRequested(UIElement sender, ContextRequestedEventArgs e)
     {
         int index;
@@ -317,6 +353,7 @@ public sealed partial class GalleryView : UserControl
             case VirtualKey.PageDown: ScrollTo(_scroll.VerticalOffset + _scroll.ViewportHeight * 0.9, true); break;
             case VirtualKey.Home: Select(0, false); ScrollTo(0); break;
             case VirtualKey.End: Select(_photos.Count - 1, true); break;
+            case VirtualKey.Enter when current >= 0: OpenRequested?.Invoke(current); break;
             case VirtualKey.F when current >= 0: FavoriteToggled?.Invoke(_photos[current]); break;
             default: return;
         }

@@ -18,7 +18,16 @@
         <Border x:Name="SidebarSurface" Grid.RowSpan="3" Style="{StaticResource SolidSidebar}" />
         <Border Grid.Column="1" Grid.RowSpan="3" Background="{ThemeResource CanvasBrush}" />
         <Grid x:Name="DragArea" Grid.ColumnSpan="2" Background="Transparent" />
-        <TextBlock Text="LUMEN" Style="{StaticResource BodyText}" FontSize="16" FontWeight="SemiBold" CharacterSpacing="60" Margin="22,18,0,0" IsHitTestVisible="False" />
+        <StackPanel Orientation="Horizontal" Spacing="10" Margin="20,16,0,0" VerticalAlignment="Top" IsHitTestVisible="False">
+            <Viewbox Width="26" Height="26">
+                <Canvas Width="100" Height="100">
+                    <Path Fill="{ThemeResource LogoLightBrush}" Data="M13.23,80.85 A62,62 0 0 1 72.53,7.62 A48,48 0 0 1 97.53,43.32 A92,92 0 0 0 13.23,80.85 Z" />
+                    <Path Fill="{ThemeResource LumenBlueBrush}" Data="M13.23,80.85 A62,62 0 0 1 72.53,7.62 A48,48 0 0 0 13.23,80.85 Z" />
+                    <Path Fill="{ThemeResource LumenBlueBrush}" Data="M13.23,80.85 A92,92 0 0 1 97.53,43.32 A48,48 0 0 1 13.23,80.85 Z" />
+                </Canvas>
+            </Viewbox>
+            <TextBlock Text="LUMEN" Style="{StaticResource BodyText}" FontSize="16" FontWeight="SemiBold" CharacterSpacing="60" VerticalAlignment="Center" />
+        </StackPanel>
 
         <controls:SidebarView x:Name="Sidebar" Grid.Row="1" Grid.RowSpan="2" />
 
@@ -59,5 +68,7 @@
             <TextBlock x:Name="EmptyBody" Style="{StaticResource QuietText}" FontSize="15" TextWrapping="Wrap" />
             <Button x:Name="EmptyButton" x:Uid="AddFolderButton" Style="{StaticResource AccentButtonStyle}" Margin="0,10,0,0" Click="OnAddFolder" />
         </StackPanel>
+
+        <controls:ViewerView x:Name="Viewer" Grid.RowSpan="3" Grid.ColumnSpan="2" />
     </Grid>
 </Window>

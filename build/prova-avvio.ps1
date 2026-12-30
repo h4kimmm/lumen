@@ -80,6 +80,19 @@ function Interagisci($p) {
     $null = Trova $finestra 'Risultati'; $null = Trova $finestra '7 foto'
   }
   Passo 'ricerca-vuota' { Tasti '{ESC}'; Tasti '^k'; Tasti 'zzz'; $null = Trova $finestra 'Nessuna foto trovata'; Tasti '{ESC}' }
+  Passo 'visualizzatore' {
+    (Trova $finestra 'Foto, 60 foto').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 2
+    $g = (Trova $finestra 'Griglia delle foto').Current.BoundingRectangle; Punta ($g.X + 80) ($g.Y + 200)
+    1..2 | ForEach-Object { [Prova.Mouse]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [Prova.Mouse]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 150 }
+    Start-Sleep 2; $null = Trova $finestra 'Torna alle foto (Esc)'; Tasti '{RIGHT}'
+  }
+  Passo 'ingrandita' { Punta 600 400; [Prova.Mouse]::mouse_event(0x800, 0, 0, 120 * 8, [IntPtr]::Zero); Start-Sleep 2 }
+  Passo 'schermo-intero' { Tasti '0'; Tasti '{F11}'; Start-Sleep 1 }
+  Passo 'ritorno' {
+    Tasti '{ESC}'; $b = (Trova $finestra 'Torna alle foto (Esc)').Current.BoundingRectangle
+    Punta ($b.X + 20) ($b.Y + 20); [Prova.Mouse]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [Prova.Mouse]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep 1
+    $null = Trova $finestra 'Griglia delle foto'
+  }
   Passo 'pannello-chiuso' {
     (Trova $finestra 'Nascondi informazioni').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 1
     $null = Trova $finestra 'Mostra informazioni'

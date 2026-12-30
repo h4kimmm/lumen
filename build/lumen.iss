@@ -20,6 +20,7 @@ OutputBaseFilename=LUMEN-{#Versione}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\src\Lumen.App\Assets\lumen.ico
 UninstallDisplayIcon={app}\Lumen.exe
 CloseApplications=yes
 [Languages]

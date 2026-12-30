@@ -43,16 +43,16 @@ public sealed partial class MainWindow
         foreach (var album in _library.Albums())
         {
             var item = new MenuFlyoutItem { Text = album.Name };
-            item.Click += (_, _) => Run(() => { _library.AddToAlbum(album.Id, [photo.Id]); return Task.CompletedTask; });
+            item.Click += (_, _) => Run(() => { _library.AddToAlbum(album.Id, new[] { photo.Id }); return Task.CompletedTask; });
             albums.Items.Add(item);
         }
         if (albums.Items.Count > 0) albums.Items.Add(new MenuFlyoutSeparator());
-        albums.Items.Add(Item("NewAlbumMenu", () => CreateAlbumAsync([photo.Id])));
+        albums.Items.Add(Item("NewAlbumMenu", () => CreateAlbumAsync(new[] { photo.Id })));
         menu.Items.Add(albums);
         if (_search.Length == 0 && _destination.Place == Place.Album)
         {
             var album = _destination.Id;
-            menu.Items.Add(Item("RemoveFromAlbum", () => { _library.RemoveFromAlbum(album, [photo.Id]); return Task.CompletedTask; }));
+            menu.Items.Add(Item("RemoveFromAlbum", () => { _library.RemoveFromAlbum(album, new[] { photo.Id }); return Task.CompletedTask; }));
         }
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(Item("ShowInExplorer", () => { Explorer.Select(PathOf(photo)); return Task.CompletedTask; }));

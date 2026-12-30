@@ -13,6 +13,7 @@
             <SolidColorBrush x:Key="PlaceholderBrush" Color="#F1F2F3" />
             <SolidColorBrush x:Key="TickBrush" Color="#A9AEB5" />
             <SolidColorBrush x:Key="LumenBlueBrush" Color="#477DD4" />
+            <SolidColorBrush x:Key="LogoLightBrush" Color="#CFE0F8" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="PearlBrush" Color="#202225" />
@@ -24,6 +25,7 @@
             <SolidColorBrush x:Key="PlaceholderBrush" Color="#292B2F" />
             <SolidColorBrush x:Key="TickBrush" Color="#6B7078" />
             <SolidColorBrush x:Key="LumenBlueBrush" Color="#6395E8" />
+            <SolidColorBrush x:Key="LogoLightBrush" Color="#F5F5F5" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="PearlBrush" Color="{ThemeResource SystemColorWindowColor}" />
@@ -35,6 +37,7 @@
             <SolidColorBrush x:Key="PlaceholderBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
             <SolidColorBrush x:Key="TickBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="LumenBlueBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="LogoLightBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
@@ -182,6 +185,9 @@
     </Style>
     <Style x:Key="VeiledSidebar" TargetType="Border" BasedOn="{StaticResource SolidSidebar}">
         <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style x:Key="ViewerSurface" TargetType="Grid">
+        <Setter Property="Background" Value="{ThemeResource CanvasBrush}" />
     </Style>
     <Style x:Key="InspectorPanel" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource CanvasBrush}" />

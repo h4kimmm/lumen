@@ -71,4 +71,9 @@
   <data name="SearchResults"><value>Risultati</value></data>
   <data name="NoResultsTitle"><value>Nessuna foto trovata</value></data>
   <data name="NoResultsBody"><value>Prova con il nome di un file, una cartella, un album o una data, per esempio "agosto 2025".</value></data>
+  <data name="Viewer"><value>Foto aperta</value></data>
+  <data name="BackToPhotos"><value>Torna alle foto (Esc)</value></data>
+  <data name="PreviousPhoto"><value>Foto precedente</value></data>
+  <data name="NextPhoto"><value>Foto successiva</value></data>
+  <data name="PhotoUnreadable"><value>LUMEN non riesce ad aprire questo file</value></data>
 </root>

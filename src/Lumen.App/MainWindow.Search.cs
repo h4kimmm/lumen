@@ -39,11 +39,14 @@ public sealed partial class MainWindow
 
     private void LetClicksThrough()
     {
-        if (Root.XamlRoot is not { } root || SearchBox.ActualWidth <= 0) return;
-        var box = SearchBox.TransformToVisual(null).TransformBounds(new Rect(0, 0, SearchBox.ActualWidth, SearchBox.ActualHeight));
+        if (Root.XamlRoot is not { } root) return;
         var scale = root.RasterizationScale;
-        InputNonClientPointerSource.GetForWindowId(AppWindow.Id).SetRegionRects(NonClientRegionKind.Passthrough,
-            [new RectInt32((int)(box.X * scale), (int)(box.Y * scale), (int)(box.Width * scale), (int)(box.Height * scale))]);
+        var elements = Viewer.IsOpen ? Viewer.TitleBarButtons : new FrameworkElement[] { SearchBox };
+        InputNonClientPointerSource.GetForWindowId(AppWindow.Id).SetRegionRects(NonClientRegionKind.Passthrough, elements.Where(e => e.ActualWidth > 0).Select(e =>
+        {
+            var box = e.TransformToVisual(null).TransformBounds(new Rect(0, 0, e.ActualWidth, e.ActualHeight));
+            return new RectInt32((int)(box.X * scale), (int)(box.Y * scale), (int)(box.Width * scale), (int)(box.Height * scale));
+        }).ToArray());
     }
 
     private async void OnSearchChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)

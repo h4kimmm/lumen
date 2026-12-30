@@ -25,6 +25,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(DragArea);
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "lumen.ico"));
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
         AppWindow.TitleBar.PreferredTheme = TitleBarTheme.UseDefaultAppMode;
         if (AppWindow.Presenter is OverlappedPresenter presenter)
@@ -53,6 +54,7 @@ public sealed partial class MainWindow : Window
         Gallery.Scrolled += Timeline.SetOffset;
         Gallery.FavoriteToggled += ToggleFavorite;
         Gallery.MenuRequested += ShowPhotoMenu;
+        PrepareViewer();
         Gallery.SelectionChanged += _ => ShowInspector();
         ShowInspector();
         Timeline.Navigate += offset => Gallery.ScrollTo(offset);
@@ -127,6 +129,7 @@ public sealed partial class MainWindow : Window
     private void Show(IReadOnlyList<PhotoItem> photos, SidebarData data)
     {
         Gallery.SetPhotos(photos, _library!.Thumbnails, PathOf);
+        if (Viewer.IsOpen) Viewer.Update(photos);
         ShowInspector();
         PageTitle.Text = PageName(data);
         Progress.IsActive = _library.IsScanning;
