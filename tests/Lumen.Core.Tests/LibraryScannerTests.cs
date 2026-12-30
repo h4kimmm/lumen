@@ -238,4 +238,55 @@ public sealed class LibraryScannerTests : IDisposable
         Assert.Equal(time, File.GetLastWriteTimeUtc(path));
         Assert.Single(Directory.GetFiles(photos));
     }
+
+    private IEnumerable<string> Paths() => _db.Photos(new()).Select(p => Slashes(p.RelativePath)).Order();
+
+    [Fact]
+    public void Picked_photos_come_without_the_rest_of_their_folder()
+    {
+        _disk.Put("/altro/a.jpg", "a"); _disk.Put("/altro/b.jpg", "b"); _disk.Put("/altro/sub/c.jpg", "c"); _disk.Put("/foto/d.jpg", "d");
+        Assert.Equal(1, _db.AddPhotos(["/altro/a.jpg", "/foto/d.jpg"]));
+        Scan();
+        Assert.Equal(["a.jpg", "d.jpg"], Paths());
+        Assert.Equal(0, _db.AddPhotos(["/altro/a.jpg"]));
+
+        // Seguire poi tutta la cartella tiene ciò che si era scelto.
+        var id = Favorite("a.jpg");
+        _db.AddFolder("/altro");
+        Scan();
+        Assert.Equal(["a.jpg", "b.jpg", "d.jpg", "sub/c.jpg"], Paths());
+        AssertKept(id, "a.jpg");
+    }
+
+    [Fact]
+    public void Picking_from_a_removed_folder_brings_back_only_that_photo()
+    {
+        _disk.Put("/foto/mare/a.jpg", "a"); _disk.Put("/foto/mare/b.jpg", "b");
+        Scan();
+        var id = Favorite("mare/a.jpg");
+        _db.RemoveFolder(Assert.Single(_db.Folders()).Id);
+        Assert.Equal(1, _db.AddPhotos(["/foto/mare/a.jpg"]));
+        Scan();
+        AssertKept(id, "a.jpg");
+        Assert.Equal(["a.jpg"], Paths());
+
+        _db.RemoveFolder(Assert.Single(_db.Folders()).Id);
+        _db.AddPhotos(["/foto/mare/b.jpg"]);
+        Scan();
+        Assert.Equal(["b.jpg"], Paths());
+        _db.AddFolder("/foto");
+        Scan();
+        Assert.Equal(["mare/a.jpg", "mare/b.jpg"], Paths());
+        AssertKept(id, "mare/a.jpg");
+    }
+
+    [Fact]
+    public void Followed_folder_inside_a_picked_one_is_added_whole()
+    {
+        _disk.Put("/altro/a.jpg", "a"); _disk.Put("/altro/sub/c.jpg", "c");
+        _db.AddPhotos(["/altro/a.jpg"]);
+        Assert.Equal(FolderAddStatus.Added, _db.AddFolder("/altro/sub").Status);
+        Scan();
+        Assert.Equal(["a.jpg", "c.jpg"], Paths());
+    }
 }

@@ -58,6 +58,14 @@ public sealed class LibraryService : IDisposable
         return status;
     }
 
+    /// <returns>Quante foto non erano già nella libreria.</returns>
+    public int AddPhotos(IEnumerable<string> files)
+    {
+        var added = _db.AddPhotos(files);
+        RequestScan();
+        return added;
+    }
+
     public void RemoveFolder(long id)
     {
         _db.RemoveFolder(id);
@@ -116,7 +124,7 @@ public sealed class LibraryService : IDisposable
     {
         var folders = _db.Folders();
         foreach (var (id, watcher) in _watchers)
-            if (folders.All(f => f.Id != id) || !Directory.Exists(watcher.Path))
+            if (!folders.Any(f => f.Id == id && watcher.IncludeSubdirectories == f.Picked is null) || !Directory.Exists(watcher.Path))
                 if (_watchers.TryRemove(id, out var old)) old.Dispose();
 
         foreach (var folder in folders.Where(f => !_watchers.ContainsKey(f.Id) && Directory.Exists(f.Path)))
@@ -125,7 +133,7 @@ public sealed class LibraryService : IDisposable
             {
                 var watcher = new FileSystemWatcher(folder.Path)
                 {
-                    IncludeSubdirectories = true,
+                    IncludeSubdirectories = folder.Picked is null,
                     InternalBufferSize = 64 * 1024,
                     NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.Attributes,
                 };

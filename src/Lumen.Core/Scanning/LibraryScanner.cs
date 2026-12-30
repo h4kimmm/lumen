@@ -124,6 +124,7 @@ public sealed class LibraryScanner(IFileSource files, int batchSize = 64)
         foreach (var entry in entries)
         {
             var path = Path.Combine(relative, entry.Name);
+            if (folder.Picked is { } picked && (entry.IsDirectory || !picked.Contains(entry.Name))) continue;
             if (entry.IsDirectory) Walk(folder, path, found, unknownAreas, unreadable, ct);
             else if (PhotoFormats.IsSupported(entry.Name)) found.Add(new Found(folder, path, entry));
         }

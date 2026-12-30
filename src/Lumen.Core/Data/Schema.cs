@@ -91,5 +91,13 @@ internal static class Schema
         ALTER TABLE files ADD COLUMN deleted_at INTEGER;
         ALTER TABLE albums ADD COLUMN rules TEXT;
         """,
+        // Foto aggiunte una per una: la loro cartella è nella libreria, ma contano solo i nomi scelti.
+        """
+        ALTER TABLE folders ADD COLUMN only_picked INTEGER NOT NULL DEFAULT 0;
+        CREATE TABLE picked (
+            folder_id INTEGER NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+            name TEXT NOT NULL COLLATE NOCASE,
+            PRIMARY KEY (folder_id, name)) WITHOUT ROWID;
+        """,
     ];
 }

@@ -56,7 +56,11 @@ public sealed partial class LibraryDatabase : IDisposable
     public IReadOnlyList<LibraryFolder> Folders()
     {
         lock (_gate)
-            return Query("SELECT id, path FROM folders WHERE removed=0 ORDER BY path", r => new LibraryFolder(r.GetInt64(0), r.GetString(1)));
+        {
+            var picked = Query("SELECT folder_id, name FROM picked", r => (Folder: r.GetInt64(0), Name: r.GetString(1))).ToLookup(p => p.Folder, p => p.Name);
+            return Query("SELECT id, path, only_picked FROM folders WHERE removed=0 ORDER BY path", r =>
+                new LibraryFolder(r.GetInt64(0), r.GetString(1), r.GetBoolean(2) ? picked[r.GetInt64(0)].ToHashSet(StringComparer.OrdinalIgnoreCase) : null));
+        }
     }
 
     /// <summary>
@@ -68,16 +72,13 @@ public sealed partial class LibraryDatabase : IDisposable
         path = Normalize(path);
         lock (_gate)
         {
-            var folders = Query("SELECT id, path, removed FROM folders", r => (Id: r.GetInt64(0), Path: r.GetString(1), Removed: r.GetBoolean(2)));
-            if (folders.FirstOrDefault(f => !f.Removed && Contains(f.Path, path)) is { Path: not null } parent)
+            var folders = AllFolders();
+            if (folders.FirstOrDefault(f => !f.Removed && !f.OnlyPicked && Contains(f.Path, path)) is { } parent)
                 return (parent.Id, FolderAddStatus.AlreadyIncluded);
 
             using var tx = _db.BeginTransaction();
-            var same = folders.FirstOrDefault(f => f.Path.Equals(path, StringComparison.OrdinalIgnoreCase));
-            var id = same.Path is not null
-                ? same.Id
-                : (long)Scalar("INSERT INTO folders(path) VALUES ($p) RETURNING id", tx, ("$p", path))!;
-            Run("UPDATE folders SET removed=0 WHERE id=$id", tx, ("$id", id));
+            var id = Activate(path, folders, onlyPicked: false, tx);
+            Run("DELETE FROM picked WHERE folder_id=$id", tx, ("$id", id));
 
             var children = folders.Where(f => f.Id != id && Contains(path, f.Path)).ToList();
             foreach (var child in children)
@@ -87,16 +88,54 @@ public sealed partial class LibraryDatabase : IDisposable
                     ("$new", id), ("$prefix", prefix), ("$old", child.Id));
                 Run("DELETE FROM folders WHERE id=$old", tx, ("$old", child.Id));
             }
-            // La cartella nuova può essere una parte di una tolta: ne eredita i file.
-            foreach (var old in folders.Where(f => f.Removed && f.Id != id && Contains(f.Path, path)))
-            {
-                var prefix = Path.GetRelativePath(old.Path, path) + Path.DirectorySeparatorChar;
-                Run($"UPDATE files SET folder_id=$new, path=substr(path, length($prefix) + 1) WHERE folder_id=$old AND {Under}", tx,
-                    ("$new", id), ("$prefix", prefix), ("$old", old.Id));
-            }
             tx.Commit();
             return (id, children.Any(c => !c.Removed) ? FolderAddStatus.AbsorbedExisting : FolderAddStatus.Added);
         }
+    }
+
+    /// <summary>Aggiunge singole foto lasciandole dove sono, senza il resto della loro cartella.</summary>
+    /// <returns>Quante non erano già nella libreria.</returns>
+    public int AddPhotos(IEnumerable<string> files)
+    {
+        var added = 0;
+        lock (_gate)
+        {
+            var folders = AllFolders();
+            using var tx = _db.BeginTransaction();
+            foreach (var group in files.Select(Path.GetFullPath).GroupBy(f => Normalize(Path.GetDirectoryName(f)!), StringComparer.OrdinalIgnoreCase))
+            {
+                if (folders.Any(f => !f.Removed && !f.OnlyPicked && Contains(f.Path, group.Key))) continue;
+                var active = folders.Any(f => !f.Removed && f.Path.Equals(group.Key, StringComparison.OrdinalIgnoreCase));
+                var id = Activate(group.Key, folders, onlyPicked: true, tx);
+                // Chi aveva tolto la cartella e ora sceglie una foto vuole solo quella.
+                if (!active) Run("DELETE FROM picked WHERE folder_id=$id", tx, ("$id", id));
+                foreach (var file in group.Distinct(StringComparer.OrdinalIgnoreCase))
+                    added += Scalar("INSERT OR IGNORE INTO picked(folder_id, name) VALUES ($id, $name) RETURNING 1", tx, ("$id", id), ("$name", Path.GetFileName(file))) is null ? 0 : 1;
+                Run("UPDATE files SET missing=1 WHERE folder_id=$id AND path COLLATE NOCASE NOT IN (SELECT name FROM picked WHERE folder_id=$id)", tx, ("$id", id));
+            }
+            tx.Commit();
+        }
+        return added;
+    }
+
+    private sealed record StoredFolder(long Id, string Path, bool Removed, bool OnlyPicked);
+
+    private List<StoredFolder> AllFolders() =>
+        Query("SELECT id, path, removed, only_picked FROM folders", r => new StoredFolder(r.GetInt64(0), r.GetString(1), r.GetBoolean(2), r.GetBoolean(3)));
+
+    /// <summary>Crea o riattiva la cartella. Se è una parte di una cartella tolta, ne eredita i file.</summary>
+    private long Activate(string path, List<StoredFolder> folders, bool onlyPicked, SqliteTransaction tx)
+    {
+        var id = folders.FirstOrDefault(f => f.Path.Equals(path, StringComparison.OrdinalIgnoreCase))?.Id
+            ?? (long)Scalar("INSERT INTO folders(path) VALUES ($p) RETURNING id", tx, ("$p", path))!;
+        Run("UPDATE folders SET removed=0, only_picked=$only WHERE id=$id", tx, ("$id", id), ("$only", onlyPicked ? 1 : 0));
+        foreach (var old in folders.Where(f => f.Removed && f.Id != id && Contains(f.Path, path)))
+        {
+            var prefix = Path.GetRelativePath(old.Path, path) + Path.DirectorySeparatorChar;
+            Run($"UPDATE files SET folder_id=$new, path=substr(path, length($prefix) + 1) WHERE folder_id=$old AND {Under}", tx,
+                ("$new", id), ("$prefix", prefix), ("$old", old.Id));
+        }
+        return id;
     }
 
     private const string Under = "substr(path, 1, length($prefix)) = $prefix COLLATE NOCASE";
@@ -120,6 +159,14 @@ public sealed partial class LibraryDatabase : IDisposable
                 """,
                 r => new KnownFile(r.GetInt64(0), r.GetInt64(1), r.GetString(2), r.GetInt64(3), r.GetInt64(4),
                     r.IsDBNull(5) ? null : r.GetString(5), r.GetBoolean(6), r.GetBoolean(7)));
+    }
+
+    /// <summary>Le foto presenti ora nella libreria, per non importarle due volte. Dal telefono si hanno solo nome e dimensione.</summary>
+    public (IReadOnlySet<string> Fingerprints, IReadOnlySet<(string Name, long Size)> Files) Present()
+    {
+        var files = KnownFiles().Where(f => !f.IsMissing).ToList();
+        return (files.Where(f => f.Fingerprint is not null).Select(f => f.Fingerprint!).ToHashSet(),
+            files.Select(f => (Path.GetFileName(f.RelativePath).ToUpperInvariant(), f.Size)).ToHashSet());
     }
 
     public void Apply(ScanChanges changes)

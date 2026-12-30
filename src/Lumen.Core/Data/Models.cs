@@ -3,7 +3,8 @@ using Lumen.Core.Search;
 
 namespace Lumen.Core.Data;
 
-public sealed record LibraryFolder(long Id, string Path);
+/// <param name="Picked">Nomi dei file scelti uno per uno; null se la cartella è seguita per intero, sottocartelle comprese.</param>
+public sealed record LibraryFolder(long Id, string Path, IReadOnlySet<string>? Picked = null);
 
 /// <summary>
 /// Una foto così come la vede l'interfaccia. File identici sono una foto sola: cartella e percorso
