@@ -148,6 +148,17 @@ public class EditingTests
     }
 
     [Fact]
+    public void A_small_copy_averages_and_keeps_the_shape()
+    {
+        var photo = new Pixels(100, 50);
+        for (var i = 0; i < photo.Bgra.Length; i++) photo.Bgra[i] = (byte)(i / 4 % 2 * 200);
+        var small = Renderer.Shrink(photo, 50);
+        Assert.Equal((50, 25), (small.Width, small.Height));
+        Assert.All(small.Bgra, v => Assert.Equal(100, v));
+        Assert.Same(small, Renderer.Shrink(small, 80));
+    }
+
+    [Fact]
     public void Edits_survive_being_saved_and_bad_text_means_no_edit()
     {
         var edit = new PhotoEdit(Brightness: 3, Tint: -7, Filter: PhotoFilterLook.Film, Strength: 40, Straighten: -2.5, Crop: new(0.1, 0.2, 0.3, 0.4));

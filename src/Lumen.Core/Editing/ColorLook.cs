@@ -104,6 +104,9 @@ public sealed class ColorLook
     private static Rgb Saturate(Rgb c, double k)
     {
         var luma = c.Luma;
+        // I colori già pieni salgono meno degli altri: i rossi non diventano macchie piatte.
+        var (max, min) = (Math.Max(c.R, Math.Max(c.G, c.B)), Math.Min(c.R, Math.Min(c.G, c.B)));
+        if (k > 1 && max > 0) k = 1 + (k - 1) * (1 - 0.65 * (max - min) / max);
         return new Rgb(luma, luma, luma).Toward(c, k).Each(x => Math.Clamp(x, 0, 1));
     }
 
@@ -111,7 +114,7 @@ public sealed class ColorLook
 
     private static Rgb Filtered(Rgb c, PhotoFilterLook filter) => filter switch
     {
-        PhotoFilterLook.Vivid => Adjust(c, new(Contrast: 18, Saturation: 38, Shadows: 8)),
+        PhotoFilterLook.Vivid => Adjust(c, new(Contrast: 18, Saturation: 50, Shadows: 8)),
         PhotoFilterLook.Warm => Adjust(c, new(Temperature: 38, Brightness: 6, Saturation: 6)),
         PhotoFilterLook.Cool => Adjust(c, new(Temperature: -38, Brightness: 4, Saturation: -8)),
         PhotoFilterLook.Soft => Adjust(c, new(Contrast: -28, Shadows: 26, Brightness: 8, Saturation: -14)),

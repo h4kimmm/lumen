@@ -1,6 +1,6 @@
 ; Installer per utente: non chiede diritti di amministratore.
 #ifndef Versione
-  #define Versione "0.3.0"
+  #define Versione "0.4.0"
 #endif
 [Setup]
 AppId={{7D2B6E0B-3C0B-4B0E-9C39-6E1B5C5B8A41}

@@ -60,7 +60,7 @@ public sealed partial class InspectorView : UserControl
             ShowTags();
             return;
         }
-        var samePicture = photo?.Fingerprint is not null && photo.Fingerprint == _photo?.Fingerprint && _preview.Image.Source is not null;
+        var samePicture = photo?.Picture is not null && photo.Picture == _photo?.Picture && _preview.Image.Source is not null;
         (_photo, _path) = (photo, path);
         _loading?.Cancel();
         _loading?.Dispose();
@@ -114,8 +114,8 @@ public sealed partial class InspectorView : UserControl
                 if (details.Iso is { } iso) shot.Add("ISO", Texts.Number(iso));
                 shot.Visibility = Visibility.Visible;
             }
-            if (!HasPreview || samePicture || photo.Fingerprint is null) return;
-            var thumbnail = await thumbnails.GetAsync(photo.Fingerprint, path, ct);
+            if (!HasPreview || samePicture || photo.Picture is null) return;
+            var thumbnail = await thumbnails.GetAsync(photo.Picture, path, photo.Edit, ct);
             if (!ct.IsCancellationRequested && thumbnail is not null) _preview.Image.Source = new BitmapImage(new Uri(thumbnail));
         }
         catch (OperationCanceledException) { }

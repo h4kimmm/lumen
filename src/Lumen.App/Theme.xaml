@@ -14,6 +14,9 @@
             <SolidColorBrush x:Key="TickBrush" Color="#A9AEB5" />
             <SolidColorBrush x:Key="LumenBlueBrush" Color="#477DD4" />
             <SolidColorBrush x:Key="LogoLightBrush" Color="#CFE0F8" />
+            <SolidColorBrush x:Key="TrackBrush" Color="#F1F2F3" />
+            <SolidColorBrush x:Key="SegmentBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ChosenBrush" Color="#D9DBDE" />
             <SolidColorBrush x:Key="ScrimBrush" Color="#B8202225" />
             <!-- Il pulsante della vista in uso è in rilievo, non blu. -->
             <StaticResource x:Key="ToggleButtonBackgroundChecked" ResourceKey="CanvasBrush" />
@@ -37,6 +40,9 @@
             <SolidColorBrush x:Key="TickBrush" Color="#6B7078" />
             <SolidColorBrush x:Key="LumenBlueBrush" Color="#6395E8" />
             <SolidColorBrush x:Key="LogoLightBrush" Color="#F5F5F5" />
+            <SolidColorBrush x:Key="TrackBrush" Color="#202225" />
+            <SolidColorBrush x:Key="SegmentBrush" Color="#3C3F44" />
+            <SolidColorBrush x:Key="ChosenBrush" Color="#4A4E55" />
             <SolidColorBrush x:Key="ScrimBrush" Color="#B8202225" />
             <StaticResource x:Key="ToggleButtonBackgroundChecked" ResourceKey="SilverBrush" />
             <StaticResource x:Key="ToggleButtonBackgroundCheckedPointerOver" ResourceKey="CanvasBrush" />
@@ -59,6 +65,9 @@
             <SolidColorBrush x:Key="TickBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="LumenBlueBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="LogoLightBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="TrackBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="SegmentBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="ChosenBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="ScrimBrush" Color="{ThemeResource SystemColorWindowColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
@@ -231,6 +240,167 @@
         <Setter Property="Height" Value="34" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="CornerRadius" Value="7" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style x:Key="SegmentButton" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{ThemeResource GraphiteBrush}" />
+        <Setter Property="FontFamily" Value="{StaticResource LumenFont}" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid Height="34" Background="Transparent">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Hover.Opacity" Value="0.55" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Hover.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled" />
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="CheckStates">
+                                <VisualState x:Name="Checked">
+                                    <VisualState.Setters>
+                                        <Setter Target="Chosen.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Unchecked" />
+                                <VisualState x:Name="Indeterminate" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Border x:Name="Hover" Background="{ThemeResource SelectedBrush}" CornerRadius="7" Opacity="0" />
+                        <Border x:Name="Chosen" Background="{ThemeResource SegmentBrush}" CornerRadius="7" Opacity="0" />
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="ChoiceButton" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{ThemeResource GraphiteBrush}" />
+        <Setter Property="FontFamily" Value="{StaticResource LumenFont}" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid Height="36" Background="{ThemeResource PlaceholderBrush}" CornerRadius="8">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Hover.Opacity" Value="0.55" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Hover.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled" />
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="CheckStates">
+                                <VisualState x:Name="Checked">
+                                    <VisualState.Setters>
+                                        <Setter Target="Chosen.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Unchecked" />
+                                <VisualState x:Name="Indeterminate" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Border x:Name="Hover" Background="{ThemeResource SelectedBrush}" CornerRadius="7" Opacity="0" />
+                        <Border x:Name="Chosen" Background="{ThemeResource ChosenBrush}" CornerRadius="8" Opacity="0" />
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="LookTile" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{ThemeResource GraphiteBrush}" />
+        <Setter Property="FontFamily" Value="{StaticResource LumenFont}" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid Background="Transparent">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Hover.Opacity" Value="0.55" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Hover.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled" />
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="CheckStates">
+                                <VisualState x:Name="Checked">
+                                    <VisualState.Setters>
+                                        <Setter Target="Chosen.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Unchecked" />
+                                <VisualState x:Name="Indeterminate" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Border Margin="4" Height="80" CornerRadius="6" Background="{ThemeResource PlaceholderBrush}">
+                            <ContentPresenter Content="{TemplateBinding Tag}" />
+                        </Border>
+                        <Border x:Name="Hover" Margin="4" Height="80" CornerRadius="6" Background="{ThemeResource SelectedBrush}" Opacity="0" />
+                        <Border x:Name="Chosen" BorderBrush="{ThemeResource LumenBlueBrush}" BorderThickness="2" CornerRadius="9" Opacity="0" />
+                        <ContentPresenter Grid.Row="1" Margin="4,3,4,0" FontSize="12" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="SegmentTrack" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource TrackBrush}" />
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="Padding" Value="3" />
+    </Style>
+    <Style x:Key="QuietButton" TargetType="Button" BasedOn="{StaticResource SidebarButton}">
+        <Setter Property="Height" Value="40" />
+        <Setter Property="Padding" Value="14,0" />
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="FilledButton" TargetType="Button" BasedOn="{StaticResource SidebarButton}">
+        <Setter Property="Background" Value="{ThemeResource PlaceholderBrush}" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style x:Key="QuietToggle" TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
+        <Setter Property="Height" Value="40" />
+        <Setter Property="Padding" Value="14,0" />
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
     </Style>

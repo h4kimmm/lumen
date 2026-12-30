@@ -65,6 +65,12 @@ public sealed class ThumbnailStore(string directory, IImageDecoder decoder, int 
         }
     }
 
+    /// <summary>Toglie un'anteprima che non serve più.</summary>
+    public void Forget(string picture)
+    {
+        try { File.Delete(PathFor(picture)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
     /// <summary>Dimentica i tentativi falliti, per esempio dopo l'installazione delle estensioni HEIC.</summary>
     public void RetryFailed()
     {

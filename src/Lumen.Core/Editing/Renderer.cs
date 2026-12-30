@@ -94,6 +94,36 @@ public static class Renderer
         return result;
     }
 
+    /// <summary>Una copia piccola, facendo la media dei pixel che si uniscono.</summary>
+    public static Pixels Shrink(Pixels source, int maxSide)
+    {
+        var scale = (double)maxSide / Math.Max(source.Width, source.Height);
+        if (scale >= 1) return source;
+        var result = new Pixels(Math.Max(1, (int)Math.Round(source.Width * scale)), Math.Max(1, (int)Math.Round(source.Height * scale)));
+        Parallel.For(0, result.Height, y =>
+        {
+            var (top, bottom) = Span(y, result.Height, source.Height);
+            Span<int> sum = stackalloc int[4];
+            for (var x = 0; x < result.Width; x++)
+            {
+                var (left, right) = Span(x, result.Width, source.Width);
+                sum.Clear();
+                for (var j = top; j < bottom; j++)
+                    for (var i = left; i < right; i++)
+                        for (var c = 0; c < 4; c++) sum[c] += source.Bgra[(j * source.Width + i) * 4 + c];
+                var count = (bottom - top) * (right - left);
+                for (var c = 0; c < 4; c++) result.Bgra[(y * result.Width + x) * 4 + c] = (byte)((sum[c] + count / 2) / count);
+            }
+        });
+        return result;
+
+        static (int, int) Span(int at, int of, int total)
+        {
+            var from = (int)((long)at * total / of);
+            return (from, Math.Max(from + 1, (int)((long)(at + 1) * total / of)));
+        }
+    }
+
     /// <summary>Quarti di giro in senso orario.</summary>
     public static Pixels Turn(Pixels source, int degrees)
     {

@@ -49,6 +49,8 @@ public sealed partial class MainWindow
         favorite.Click += (_, _) => ToggleFavorites(photos);
         menu.Items.Add(favorite);
         menu.Items.Add(Item("Rotate", () => { Rotate(photos); return Task.CompletedTask; }));
+        if (photos.Count == 1) menu.Items.Add(Item("Edit", () => { Edit(photos[0]); return Task.CompletedTask; }));
+        if (photos.Count > 1) menu.Items.Add(Item("Compare", () => { CompareWith(photos, 0, 1); return Task.CompletedTask; }));
 
         var albums = new MenuFlyoutSubItem { Text = Texts.Get("AddToAlbum") };
         foreach (var album in _library.Data.Albums().Where(a => a.Rules is null))
@@ -67,6 +69,7 @@ public sealed partial class MainWindow
             menu.Items.Add(Item("RemoveFromAlbum", () => { _library.Data.RemoveFromAlbum(album, ids); return Task.CompletedTask; }));
         }
         menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(Item("ExportMenu", () => ExportAsync(photos)));
         if (photos.Count == 1) menu.Items.Add(Item("ShowInExplorer", () => { Explorer.Select(PathOf(photos[0])); return Task.CompletedTask; }));
         menu.Items.Add(Item("DeletePhotos", () => DeletePhotosAsync(photos)));
         menu.ShowAt(at, point);

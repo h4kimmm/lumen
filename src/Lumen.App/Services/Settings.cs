@@ -16,6 +16,13 @@ public sealed class Settings
     public bool List { get; set; }
     public Lumen.Core.Data.PhotoSort Sort { get; set; }
 
+    public Lumen.Core.Exporting.ExportFormat ExportFormat { get; set; }
+    public int ExportQuality { get; set; } = 90;
+    /// <summary>Lato lungo in pixel, o null per la dimensione originale.</summary>
+    public int? ExportSize { get; set; }
+    public bool ExportDetails { get; set; } = true;
+    public string? ExportFolder { get; set; }
+
     public static Settings Load()
     {
         try { return File.Exists(Location) ? JsonSerializer.Deserialize<Settings>(File.ReadAllText(Location)) ?? new() : new(); }

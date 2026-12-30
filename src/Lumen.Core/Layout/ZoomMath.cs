@@ -34,6 +34,16 @@ public sealed record ZoomMath(double ImageWidth, double ImageHeight, double View
 
     public ZoomState Move(ZoomState state, double dx, double dy) => Settle(state with { X = state.X + dx, Y = state.Y + dy });
 
+    /// <summary>Lo stesso punto di vista su una foto diversa: quanto è ingrandita rispetto a tutta la foto, e quale parte sta al centro.</summary>
+    public (double Scale, double X, double Y) Look(ZoomState state) =>
+        (state.Zoom / FitZoom, (ViewWidth / 2 - state.X) / (ImageWidth * state.Zoom), (ViewHeight / 2 - state.Y) / (ImageHeight * state.Zoom));
+
+    public ZoomState From((double Scale, double X, double Y) look)
+    {
+        var zoom = Math.Clamp(FitZoom * look.Scale, FitZoom, Largest);
+        return Settle(new(zoom, ViewWidth / 2 - look.X * ImageWidth * zoom, ViewHeight / 2 - look.Y * ImageHeight * zoom));
+    }
+
     /// <summary>Mai bordi vuoti: se la foto è più piccola dell'area sta al centro, altrimenti la copre.</summary>
     private ZoomState Settle(ZoomState state) => state with
     {

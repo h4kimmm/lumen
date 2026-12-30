@@ -70,6 +70,7 @@ public sealed partial class MainWindow : Window
         Gallery.MenuRequested += ShowPhotoMenu;
         Gallery.DeleteRequested += photos => Run(() => DeletePhotosAsync(photos));
         PrepareViewer();
+        PrepareEditor();
         PreparePages();
         Gallery.SelectionChanged += ShowInspector;
         // Senza questo, all'avvio il cursore finirebbe nella ricerca.
@@ -102,7 +103,7 @@ public sealed partial class MainWindow : Window
     {
         Root.RequestedTheme = _settings.Theme;
         // Il visualizzatore è sempre scuro, anche nei pulsanti di Windows.
-        AppWindow.TitleBar.PreferredTheme = Viewer.IsOpen || _settings.Theme == ElementTheme.Dark ? TitleBarTheme.Dark
+        AppWindow.TitleBar.PreferredTheme = Viewer.IsOpen || Editor.IsOpen || Compare.IsOpen || _settings.Theme == ElementTheme.Dark ? TitleBarTheme.Dark
             : _settings.Theme == ElementTheme.Light ? TitleBarTheme.Light : TitleBarTheme.UseDefaultAppMode;
     }
 
@@ -203,6 +204,7 @@ public sealed partial class MainWindow : Window
         Gallery.SetPhotos(photos, _library!.Thumbnails, PathOf, ByDate);
         Timeline.Visibility = ByDate ? Visibility.Visible : Visibility.Collapsed;
         if (Viewer.IsOpen) Viewer.Update(photos);
+        if (Compare.IsOpen) Compare.Update(photos);
         ShowInspector();
         PageTitle.Text = PageName(data);
         Progress.IsActive = _library.IsScanning;

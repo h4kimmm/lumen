@@ -50,7 +50,7 @@ public sealed partial class BinView : UserControl
     {
         var frame = new Grid { Width = CardWidth, Height = CardHeight, CornerRadius = new CornerRadius(8) };
         frame.Children.Add(new Border { Style = Styled("PhotoPlaceholder") });
-        if (item.File.Fingerprint is { } fingerprint && thumbnails.PathFor(fingerprint) is var path && File.Exists(path))
+        if (item.File.Picture is { } picture && thumbnails.PathFor(picture) is var path && File.Exists(path))
         {
             var ratio = item.File is { Width: > 0, Height: > 0 } f ? (double)f.Width / f.Height : 1;
             var width = Math.Min(CardWidth - 2 * Air, (CardHeight - 2 * Air) * ratio);

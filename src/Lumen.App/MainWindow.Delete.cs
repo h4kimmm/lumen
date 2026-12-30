@@ -22,7 +22,9 @@ public sealed partial class MainWindow
         // Un disco scollegato proprio ora non deve far sembrare eliminate le foto.
         var gone = chosen.Where(f => !left.Contains(f.FullPath) && Directory.Exists(f.FolderPath)).ToList();
         _library.Data.MarkDeleted(gone.Select(f => f.Id), DateTime.UtcNow);
-        if (Viewer.IsOpen) Viewer.Remove(photos.Where(p => _library.Data.Copies(p.Id).Count == 0).Select(p => p.Id).ToHashSet());
+        var lost = photos.Where(p => _library.Data.Copies(p.Id).Count == 0).Select(p => p.Id).ToHashSet();
+        if (Compare.IsOpen) Compare.Remove(lost);
+        if (Viewer.IsOpen) Viewer.Remove(lost);
         if (gone.Count < chosen.Count) await TellAsync(Texts.Format("NotDeleted", Texts.Number(chosen.Count - gone.Count)));
     }
 

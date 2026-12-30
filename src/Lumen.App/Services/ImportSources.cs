@@ -55,7 +55,7 @@ public sealed class FolderSource(string root, string name) : ImportSource
     }, ct);
 
     public override async Task<BitmapImage?> PictureAsync(ImportItem item, LibraryService library, CancellationToken ct) =>
-        await library.Thumbnails.GetAsync(item.Fingerprint!, item.Key, ct) is { } path
+        await library.Thumbnails.GetAsync(item.Fingerprint!, item.Key, null, ct) is { } path
             ? new BitmapImage(new Uri(path)) { DecodePixelType = DecodePixelType.Logical, DecodePixelHeight = 150 }
             : null;
 

@@ -1,5 +1,6 @@
 using Lumen.App.Services;
 using Lumen.Core.Data;
+using Lumen.Core.Editing;
 using Lumen.Core.Thumbnails;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -117,7 +118,7 @@ public sealed partial class PhotoCell : UserControl
 
     public void Show(PhotoItem photo, int index, bool selected, ThumbnailStore thumbnails, string sourcePath)
     {
-        var sameImage = Photo is not null && Photo.Id == photo.Id && _shown == photo.Fingerprint && _shown is not null;
+        var sameImage = Photo is not null && Photo.Id == photo.Id && _shown == photo.Picture && _shown is not null;
         Photo = photo;
         Index = index;
         ShowHeart();
@@ -138,14 +139,14 @@ public sealed partial class PhotoCell : UserControl
         Release();
         Photo = photo;
         ShowHeart();
-        if (photo.Fingerprint is null)
+        if (photo.Picture is null)
         {
             ShowState(CloudGlyph);
             return;
         }
-        _shown = photo.Fingerprint;
+        _shown = photo.Picture;
         _loading = new CancellationTokenSource();
-        _ = LoadAsync(photo.Fingerprint, thumbnails, sourcePath, _loading.Token);
+        _ = LoadAsync(photo.Picture, photo.Edit, thumbnails, sourcePath, _loading.Token);
     }
 
     public static string Describe(PhotoItem photo)
@@ -191,12 +192,12 @@ public sealed partial class PhotoCell : UserControl
         Photo = null;
     }
 
-    private async Task LoadAsync(string fingerprint, ThumbnailStore thumbnails, string sourcePath, CancellationToken ct)
+    private async Task LoadAsync(string picture, PhotoEdit? edit, ThumbnailStore thumbnails, string sourcePath, CancellationToken ct)
     {
         try
         {
-            var ready = File.Exists(thumbnails.PathFor(fingerprint));
-            var path = await thumbnails.GetAsync(fingerprint, sourcePath, ct);
+            var ready = File.Exists(thumbnails.PathFor(picture));
+            var path = await thumbnails.GetAsync(picture, sourcePath, edit, ct);
             if (ct.IsCancellationRequested) return;
             if (path is null)
             {

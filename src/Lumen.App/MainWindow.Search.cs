@@ -41,7 +41,7 @@ public sealed partial class MainWindow
     {
         if (Root.XamlRoot is not { } root) return;
         var scale = root.RasterizationScale;
-        var elements = Viewer.IsOpen ? Viewer.TitleBarButtons : new FrameworkElement[] { SearchBox };
+        var elements = Editor.IsOpen ? Editor.TitleBarButtons : Compare.IsOpen ? Compare.TitleBarButtons : Viewer.IsOpen ? Viewer.TitleBarButtons : new FrameworkElement[] { SearchBox };
         InputNonClientPointerSource.GetForWindowId(AppWindow.Id).SetRegionRects(NonClientRegionKind.Passthrough, elements.Where(e => e.ActualWidth > 0).Select(e =>
         {
             var box = e.TransformToVisual(null).TransformBounds(new Rect(0, 0, e.ActualWidth, e.ActualHeight));

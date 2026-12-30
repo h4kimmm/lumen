@@ -1,5 +1,6 @@
 using Lumen.App.Services;
 using Lumen.Core.Data;
+using Lumen.Core.Editing;
 using Lumen.Core.Layout;
 using Lumen.Core.Thumbnails;
 using Microsoft.UI.Xaml;
@@ -37,7 +38,7 @@ public sealed partial class ViewerView : UserControl
     private readonly TextBlock _name = new() { Style = Styled("DayText") }, _date = new() { Style = Styled("QuietText") };
     private readonly TextBlock _message = new() { Style = Styled("QuietText"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 20) };
     private readonly ProgressRing _ring = new() { Width = 24, Height = 24, IsActive = false, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Button _back, _heart, _rotate, _showInfo, _fullScreen, _previous, _next;
+    private readonly Button _back, _edit, _compare, _heart, _rotate, _showInfo, _fullScreen, _previous, _next;
     private readonly FontIcon _heartIcon = new() { FontSize = 16 };
 
     private IReadOnlyList<PhotoItem> _photos = [];
@@ -52,16 +53,18 @@ public sealed partial class ViewerView : UserControl
     private double _pixelWidth, _pixelHeight;
     private CancellationTokenSource _loading = new();
     // La foto accanto è già pronta quando si preme la freccia.
-    private readonly Dictionary<long, Task<BitmapImage?>> _ready = [];
+    private readonly Dictionary<long, Task<BitmapSource?>> _ready = [];
 
     public event Action? CloseRequested, FullScreenRequested, TitleBarChanged;
-    public event Action<PhotoItem>? FavoriteToggled, RotateRequested, DeleteRequested;
+    public event Action<PhotoItem>? FavoriteToggled, RotateRequested, DeleteRequested, EditRequested;
+    /// <summary>Le foto che si stanno guardando e quella aperta.</summary>
+    public event Action<IReadOnlyList<PhotoItem>, int>? CompareRequested;
 
     public bool IsOpen => Visibility == Visibility.Visible;
     public PhotoItem? Photo => _index >= 0 && _index < _photos.Count ? _photos[_index] : null;
 
     /// <summary>I pulsanti che stanno nella barra del titolo.</summary>
-    public IEnumerable<FrameworkElement> TitleBarButtons => new FrameworkElement[] { _back, _heart, _rotate, _showInfo };
+    public IEnumerable<FrameworkElement> TitleBarButtons => new FrameworkElement[] { _back, _edit, _compare, _heart, _rotate, _showInfo };
 
     /// <summary>Il pannello informazioni, chiuso finché non lo si chiede.</summary>
     internal InspectorView Info => _info;
@@ -77,6 +80,8 @@ public sealed partial class ViewerView : UserControl
         AutomationProperties.SetName(this, Texts.Get("Viewer"));
 
         _back = Tool("\uE72B", Texts.Get("BackToPhotos"), () => CloseRequested?.Invoke());
+        _edit = Tool("\uE70F", Texts.Get("EditPhoto"), () => { if (Photo is { } p) EditRequested?.Invoke(p); });
+        _compare = Tool("\uE8A9", Texts.Get("ComparePhotos"), () => CompareRequested?.Invoke(_photos, _index));
         _heart = Tool("", Texts.Get("AddFavorite"), () => { if (Photo is { } p) FavoriteToggled?.Invoke(p); });
         _heart.Content = _heartIcon;
         _rotate = Tool("\uE7AD", Texts.Get("Rotate"), () => { if (Photo is { } p) RotateRequested?.Invoke(p); });
@@ -93,7 +98,7 @@ public sealed partial class ViewerView : UserControl
         title.Children.Add(_date);
         Grid.SetColumn(title, 1);
         var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        foreach (var tool in new[] { _heart, _rotate, _showInfo }) tools.Children.Add(tool);
+        foreach (var tool in new[] { _edit, _compare, _heart, _rotate, _showInfo }) tools.Children.Add(tool);
         Grid.SetColumn(tools, 2);
         _bar.Children.Add(_back); _bar.Children.Add(title); _bar.Children.Add(tools);
 
@@ -226,6 +231,12 @@ public sealed partial class ViewerView : UserControl
         Wake();
     }
 
+    /// <summary>Mostra un'altra foto dell'elenco, per esempio quella scelta nel confronto.</summary>
+    public void GoTo(long id)
+    {
+        for (var i = 0; i < _photos.Count; i++) if (_photos[i].Id == id) { Go(i); return; }
+    }
+
     public void Close()
     {
         Visibility = Visibility.Collapsed;
@@ -258,7 +269,7 @@ public sealed partial class ViewerView : UserControl
             if (photos[i].Id != current.Id) continue;
             (_photos, _index) = (photos, i);
             Describe();
-            if (photos[i].Fingerprint != current.Fingerprint) { _ready.Clear(); Show(); }
+            if (photos[i].Picture != current.Picture) { _ready.Clear(); Show(); }
             else if (photos[i].Rotation != current.Rotation)
             {
                 // Girata, la foto può stare più grande nello schermo: va riletta alla nuova misura.
@@ -310,7 +321,8 @@ public sealed partial class ViewerView : UserControl
         _name.Text = Path.GetFileName(photo.RelativePath);
         _date.Text = photo.IsOutside ? Texts.Get("OutsideLibrary") : Texts.Moment(photo.TakenAt);
         // Fuori dalla libreria la foto si guarda soltanto.
-        _heart.Visibility = _rotate.Visibility = photo.IsOutside ? Visibility.Collapsed : Visibility.Visible;
+        _edit.Visibility = _heart.Visibility = _rotate.Visibility = photo.IsOutside ? Visibility.Collapsed : Visibility.Visible;
+        _compare.Visibility = photo.IsOutside || _photos.Count < 2 ? Visibility.Collapsed : Visibility.Visible;
         _heartIcon.Glyph = photo.IsFavorite ? "\uEB52" : "\uEB51";
         Named(_heart, Texts.Get(photo.IsFavorite ? "RemoveFavorite" : "AddFavorite"));
         _position.Text = Texts.Format("PhotoPosition", Texts.Number(_index + 1), Texts.Number(_photos.Count));
@@ -345,8 +357,8 @@ public sealed partial class ViewerView : UserControl
         try
         {
             var screen = Ready(photo);
-            if (!screen.IsCompleted && photo.Fingerprint is not null && _image.Source is null
-                && _thumbnails!.PathFor(photo.Fingerprint) is var small && File.Exists(small))
+            if (!screen.IsCompleted && photo.Picture is not null && _image.Source is null
+                && _thumbnails!.PathFor(photo.Picture) is var small && File.Exists(small))
                 _image.Source = new BitmapImage(new Uri(small));
             _ring.IsActive = _image.Source is null && !screen.IsCompleted;
             var bitmap = await screen;
@@ -370,7 +382,7 @@ public sealed partial class ViewerView : UserControl
     }
 
     /// <summary>Le foto solo nel cloud non hanno misure finché non si aprono.</summary>
-    private void Sized(BitmapImage bitmap)
+    private void Sized(BitmapSource bitmap)
     {
         if (_pixelWidth > 0 && _pixelHeight > 0) return;
         (_pixelWidth, _pixelHeight) = Photo!.Rotation % 180 == 0 ? (bitmap.PixelWidth, bitmap.PixelHeight) : (bitmap.PixelHeight, bitmap.PixelWidth);
@@ -381,49 +393,18 @@ public sealed partial class ViewerView : UserControl
     {
         _detail = Detail.Full;
         var ct = _loading.Token;
-        var bitmap = await ReadAsync(_pathOf(Photo!), null);
+        var bitmap = await ReadAsync(_pathOf(Photo!), Photo!, whole: true);
         if (!ct.IsCancellationRequested && bitmap is not null) _image.Source = bitmap;
     }
 
-    private Task<BitmapImage?> Ready(PhotoItem photo)
+    private Task<BitmapSource?> Ready(PhotoItem photo)
     {
         if (!_ready.TryGetValue(photo.Id, out var task)) _ready[photo.Id] = task = ReadAsync(_pathOf(photo), photo);
         return task;
     }
 
-    /// <param name="fit">La foto da leggere alla misura dello schermo, o null per leggerla per intero.</param>
-    private async Task<BitmapImage?> ReadAsync(string path, PhotoItem? fit)
-    {
-        try
-        {
-            // Lettura fuori dal thread della finestra: un disco lento o OneDrive non devono bloccarla.
-            var bytes = await Task.Run(() =>
-            {
-                using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                var memory = new MemoryStream((int)file.Length);
-                file.CopyTo(memory);
-                memory.Position = 0;
-                return memory;
-            });
-            var bitmap = new BitmapImage();
-            if (fit is { Width: > 0, Height: > 0 })
-            {
-                var size = new ZoomMath(fit.Width, fit.Height, _stage.ActualWidth * PixelScale, _stage.ActualHeight * PixelScale);
-                // Si fissa il lato lungo: così basta anche per le foto ruotate dall'orientamento EXIF.
-                var (width, height) = fit.Rotation % 180 == 0 ? (fit.Width, fit.Height) : (fit.Height, fit.Width);
-                if (size.FitZoom < 1 && width >= height) bitmap.DecodePixelWidth = (int)System.Math.Ceiling(width * size.FitZoom);
-                else if (size.FitZoom < 1) bitmap.DecodePixelHeight = (int)System.Math.Ceiling(height * size.FitZoom);
-            }
-            await bitmap.SetSourceAsync(bytes.AsRandomAccessStream());
-            return bitmap;
-        }
-        catch (Exception e)
-        {
-            // Un file illeggibile riguarda solo questa foto: la finestra lo dice e resta usabile.
-            if (e is not (IOException or UnauthorizedAccessException)) Log.Write(e);
-            return null;
-        }
-    }
+    private Task<BitmapSource?> ReadAsync(string path, PhotoItem photo, bool whole = false) =>
+        PhotoPixels.OpenAsync(path, photo, _stage.ActualWidth * PixelScale, _stage.ActualHeight * PixelScale, whole);
 
     private void OnKeyDown(object sender, KeyRoutedEventArgs e)
     {
@@ -438,6 +419,8 @@ public sealed partial class ViewerView : UserControl
             case VirtualKey.F11: FullScreenRequested?.Invoke(); break;
             case VirtualKey.F when Photo is { IsOutside: false } photo: FavoriteToggled?.Invoke(photo); break;
             case VirtualKey.R when Photo is { IsOutside: false } photo: RotateRequested?.Invoke(photo); break;
+            case VirtualKey.E when Photo is { IsOutside: false } photo: EditRequested?.Invoke(photo); break;
+            case VirtualKey.C when Photo is { IsOutside: false } && _photos.Count > 1: CompareRequested?.Invoke(_photos, _index); break;
             case VirtualKey.Delete when Photo is { IsOutside: false } photo: DeleteRequested?.Invoke(photo); break;
             case VirtualKey.I: ToggleInfo(); break;
             case VirtualKey.Add or (VirtualKey)187: Apply(Math.ZoomAt(_state, _state.Zoom * Step, x, y)); break;

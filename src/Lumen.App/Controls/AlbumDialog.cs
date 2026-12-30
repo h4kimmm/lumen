@@ -149,9 +149,9 @@ public sealed class AlbumDialog
             if (mine != _asked) return;
             _hint.Text = Texts.Format("SmartHint", Texts.Photos(photos.Count));
             _preview.Children.Clear();
-            foreach (var photo in photos.Where(p => p.Fingerprint is not null).Take(PreviewCount))
+            foreach (var photo in photos.Where(p => p.Picture is not null).Take(PreviewCount))
             {
-                if (_library.Thumbnails.PathFor(photo.Fingerprint!) is not { } path || !File.Exists(path)) continue;
+                if (_library.Thumbnails.PathFor(photo.Picture!) is not { } path || !File.Exists(path)) continue;
                 var image = new TurnedImage { Turn = photo.Rotation };
                 image.Image.Source = new BitmapImage(new Uri(path)) { DecodePixelType = DecodePixelType.Logical, DecodePixelHeight = 120 };
                 _preview.Children.Add(new Grid { Width = 92, Height = 80, CornerRadius = new CornerRadius(6), Children = { image } });

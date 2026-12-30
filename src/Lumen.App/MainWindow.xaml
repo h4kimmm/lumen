@@ -117,5 +117,7 @@
         </StackPanel>
 
         <controls:ViewerView x:Name="Viewer" Grid.RowSpan="3" Grid.ColumnSpan="2" />
+        <controls:CompareView x:Name="Compare" Grid.RowSpan="3" Grid.ColumnSpan="2" />
+        <controls:EditorView x:Name="Editor" Grid.RowSpan="3" Grid.ColumnSpan="2" />
     </Grid>
 </Window>

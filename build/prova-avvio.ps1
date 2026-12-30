@@ -179,6 +179,48 @@ function Interagisci($p) {
     (Trova $finestra 'Vista a griglia').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
     Premi 'Preferiti, 1 foto'; Premi 'Foto, 63 foto'; $null = Trova $finestra 'Filtra'
   }
+  function Scegli($nome) { (Trova $finestra $nome).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep 1 }
+  function Cursore($nome, $valore) { (Trova $finestra $nome).GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).SetValue($valore); Start-Sleep -Milliseconds 600 }
+  function Leggi($nome) { (Trova $finestra $nome).GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).Current.Value }
+  Passo 'modifica' {
+    (Trova $finestra 'Griglia delle foto').SetFocus(); Tasti '{HOME}'; Tasti '{ENTER}'; Start-Sleep 2; Tasti 'e'; Start-Sleep 3
+    $null = Trova $finestra 'Torna alla foto (Esc)'; Cursore 'Esposizione' 35; Cursore 'Contrasto' 40; Cursore 'Saturazione' 30
+  }
+  Passo 'modifica-annulla' {
+    Tasti '^z'; if ((Leggi 'Saturazione') -ne 0) { throw 'Annulla non riporta indietro' }
+    if ((Leggi 'Contrasto') -ne 40) { throw 'Annulla torna troppo indietro' }
+    Tasti '^y'; if ((Leggi 'Saturazione') -ne 30) { throw 'Ripeti non rifà' }
+  }
+  Passo 'filtri' { Scegli 'Filtri'; Start-Sleep 2; Scegli 'Pellicola'; Cursore 'Intensità' 80 }
+  Passo 'ritaglia' { Scegli 'Ritaglia'; Scegli '4:3'; Cursore 'Raddrizza' 4 }
+  Passo 'ritaglia-trascinato' {
+    $f = (Trova $finestra 'Riquadro di ritaglio').Current.BoundingRectangle; "Riquadro: $f"
+    Punta ($f.X + $f.Width / 2) ($f.Y + $f.Height / 2); Scegli 'Libero'; Scegli '1:1'
+    Premi 'Ruota'; (Trova $finestra 'Riquadro di ritaglio').SetFocus(); Tasti '+{LEFT 20}'; Tasti '{UP 5}'
+  }
+  $uscita = Join-Path ([Environment]::GetFolderPath('MyPictures')) 'LUMEN'
+  Add-Type -AssemblyName PresentationCore
+  foreach ($formato in 'JPEG', 'PNG', 'WebP', 'TIFF') {
+    Passo "esporta-$formato" {
+      Premi 'Esporta'; Scegli $formato; Scatta "esporta-scelta-$formato"; Tasti '{ENTER}'; Start-Sleep 5; $null = Trova $finestra 'Foto esportata'
+      $file = Get-ChildItem $uscita | Sort-Object LastWriteTime | Select-Object -Last 1
+      $flusso = $file.OpenRead()
+      $immagine = [Windows.Media.Imaging.BitmapFrame]::Create($flusso, 'None', 'OnLoad'); $flusso.Dispose()
+      "ESPORTATA $($file.Name): $($immagine.PixelWidth) x $($immagine.PixelHeight), $([math]::Round($file.Length / 1KB)) KB, $($immagine.Format)"
+      if ($immagine.PixelWidth -ne $immagine.PixelHeight) { throw 'il ritaglio quadrato non è quadrato' }
+      Premi 'Chiudi'
+    }
+  }
+  Passo 'modifica-salvata' { Premi 'Salva'; Start-Sleep 1; $null = Trova $finestra 'Torna alle foto (Esc)' }
+  Passo 'modifica-in-griglia' { Tasti '{ESC}'; Start-Sleep 1 }
+  Passo 'modifica-lasciata' {
+    Tasti '{ENTER}'; Start-Sleep 2; Tasti 'e'; Start-Sleep 3; Cursore 'Tonalità' 50; Tasti '{ESC}'; $null = Trova $finestra 'Salvare le modifiche?'
+  }
+  Passo 'originale' { Premi 'Non salvare'; $null = Trova $finestra 'Torna alle foto (Esc)'; Tasti 'e'; Start-Sleep 3; (Trova $finestra 'Originale').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle(); Start-Sleep 1 }
+  Passo 'ripristinata-com-era' { Premi 'Ripristina'; Premi 'Salva'; $null = Trova $finestra 'Torna alle foto (Esc)' }
+  Passo 'confronta' { Tasti 'c'; Start-Sleep 2; $null = Trova $finestra 'Esci dal confronto (Esc)' }
+  Passo 'confronta-vicino' { Punta 400 400; [Prova.Mouse]::mouse_event(0x800, 0, 0, 120 * 6, [IntPtr]::Zero); Start-Sleep 1; Tasti '{RIGHT}'; Start-Sleep 1 }
+  Passo 'fine-confronto' { Tasti '{ESC}'; $null = Trova $finestra 'Torna alle foto (Esc)'; Tasti '{ESC}'; $null = Trova $finestra 'Griglia delle foto' }
 }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $foto = Join-Path $env:RUNNER_TEMP 'foto'; New-Item -ItemType Directory -Force "$foto\mare" | Out-Null

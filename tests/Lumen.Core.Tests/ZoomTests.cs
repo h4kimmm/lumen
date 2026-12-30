@@ -50,4 +50,16 @@ public sealed class ZoomTests
         Assert.Equal(8, math.ZoomFor(1), 6);
         Assert.Equal(0.4, math.PartOf(new(math.ZoomFor(0.4), 0, 0)), 6);
     }
+
+    [Fact]
+    public void Two_photos_of_different_size_show_the_same_part()
+    {
+        var small = new ZoomMath(2000, 1500, 1000, 600);
+        var state = Large.ZoomAt(Large.Fit(), 1, 700, 200);
+        Assert.Equal(state.X, Large.From(Large.Look(state)).X, 6);
+        var other = small.From(Large.Look(state));
+        Assert.Equal(Large.Look(state).X, small.Look(other).X, 6);
+        Assert.Equal(Large.Look(state).Scale, small.Look(other).Scale, 6);
+        Assert.Equal(small.Fit(), small.From(Large.Look(Large.Fit())));
+    }
 }
