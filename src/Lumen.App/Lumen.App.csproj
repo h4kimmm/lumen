@@ -21,4 +21,4 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
     <ProjectReference Include="../Lumen.Core/Lumen.Core.csproj" />
   </ItemGroup>
-</Project>
+<ItemGroup><None Update="MainWindow.txt" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" /></ItemGroup></Project>
