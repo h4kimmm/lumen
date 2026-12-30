@@ -1,6 +1,7 @@
 using Lumen.App.Controls;
 using Lumen.App.Services;
 using Lumen.Core.Data;
+using Lumen.Core.Imaging;
 using Lumen.Core.Writing;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Windows.Storage.Pickers;
@@ -94,7 +95,10 @@ public sealed partial class MainWindow
     {
         panel.EditRequested += (photo, shown) => Run(async () =>
         {
-            if (await new DetailsDialog(Root.XamlRoot, shown, _library!.Data.Details(photo.Id)).AskAsync() is { } details) _library.Data.SetDetails(photo.Id, details);
+            if (await new DetailsDialog(Root.XamlRoot, shown, _library!.Data.Details(photo.Id)).AskAsync() is not { } details) return;
+            // Il pannello si ridisegna con i dati nuovi: senza questo la tastiera finirebbe su un comando qualsiasi.
+            _focusGallery = !Viewer.IsOpen;
+            _library.Data.SetDetails(photo.Id, details);
         });
         panel.WriteRequested += photo => Run(() => WriteToFileAsync(photo));
     }
@@ -127,8 +131,14 @@ public sealed partial class MainWindow
                 // L'originale è rimasto com'era: si dice quale e si prosegue con le altre copie.
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { left.Add(Path.GetFileName(file)); }
             }
+            if (left.Count == 0)
+            {
+                var written = files.Select(f => { using var stream = File.OpenRead(f); return Fingerprint.Compute(stream); }).Distinct().ToList();
+                if (written.Count == 1) _library.Data.SetWritten(photo.Id, written[0]);
+            }
             return left;
         });
+        _focusGallery = !Viewer.IsOpen;
         _library.RequestScan();
         if (failed.Count > 0) await TellAsync(Texts.Get("NotWrittenTitle"), Texts.Format("NotWrittenBody", string.Join(", ", failed)));
         else await TellAsync(Texts.Get("WrittenTitle"), Texts.Format("WrittenBody", AppPaths.Originals));

@@ -186,6 +186,10 @@ public sealed partial class LibraryDatabase
                 r.IsDBNull(3) ? null : r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4)), ("$id", id)).FirstOrDefault() ?? new();
     }
 
+    /// <summary>LUMEN ha riscritto tutte le copie allo stesso modo: la foto resta la stessa, invece di dividersi alla prossima scansione.</summary>
+    public void SetWritten(long id, string fingerprint) =>
+        Do("UPDATE photos SET fingerprint=$fp WHERE id=$id AND NOT EXISTS (SELECT 1 FROM photos WHERE fingerprint=$fp)", ("$fp", fingerprint), ("$id", id));
+
     /// <summary>Cambia i dati di una foto solo in LUMEN: il file resta com'è.</summary>
     public void SetDetails(long id, FileDetails details) =>
         Do("UPDATE photos SET taken_at=$t, latitude=$a, longitude=$o, description=$d, author=$w WHERE id=$id",

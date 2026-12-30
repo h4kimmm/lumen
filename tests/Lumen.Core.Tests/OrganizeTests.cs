@@ -213,6 +213,23 @@ public sealed class OrganizeTests : IDisposable
     }
 
     [Fact]
+    public void Copies_written_together_remain_the_same_photo()
+    {
+        var first = Sample.Scanned(_folder, "a.jpg", "prima");
+        var second = Sample.Scanned(_folder, "b.jpg", "prima");
+        _db.Apply(Sample.Adding(first, second, Sample.Scanned(_folder, "c.jpg", "altra")));
+        var id = _db.Photos(new()).Single(p => p.Copies == 2).Id;
+
+        _db.SetWritten(id, "altra");
+        Assert.Equal("prima", _db.Photos(new()).Single(p => p.Id == id).Fingerprint);
+        _db.SetWritten(id, "dopo");
+        foreach (var file in _db.Copies(id))
+            _db.Apply(new ScanChanges([], [(file.Id, (file.FullPath.EndsWith("a.jpg") ? first : second) with { Fingerprint = "dopo" })], [], []));
+
+        Assert.Equal(2, _db.Photos(new()).Single(p => p.Id == id).Copies);
+    }
+
+    [Fact]
     public void An_edit_changes_shown_size_and_picture_and_an_empty_one_brings_the_photo_back()
     {
         var id = Add("a.jpg");
