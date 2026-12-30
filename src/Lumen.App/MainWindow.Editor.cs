@@ -3,6 +3,7 @@ using Lumen.App.Services;
 using Lumen.Core.Data;
 using Lumen.Core.Imaging;
 using Lumen.Core.Writing;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Windows.Storage.Pickers;
 
@@ -138,10 +139,11 @@ public sealed partial class MainWindow
             }
             return left;
         });
-        _focusGallery = !Viewer.IsOpen;
         _library.RequestScan();
         if (failed.Count > 0) await TellAsync(Texts.Get("NotWrittenTitle"), Texts.Format("NotWrittenBody", string.Join(", ", failed)));
         else await TellAsync(Texts.Get("WrittenTitle"), Texts.Format("WrittenBody", AppPaths.Originals));
+        // Solo dopo l'avviso: altrimenti Invio andrebbe alla foto che sta sotto.
+        if (!Viewer.IsOpen) Gallery.Focus(FocusState.Programmatic);
     }
 
     private async Task ExportAsync(IReadOnlyList<PhotoItem> photos)
