@@ -107,7 +107,7 @@ public sealed class DeviceSource(PhotoImportSource source) : ImportSource
         // Windows consegna le foto in una cartella provvisoria sullo stesso disco, da cui vanno al loro posto con copia verificata.
         var staging = Path.Combine(directoryOf(items[0]), $".lumen-{Guid.NewGuid():N}");
         // Nascosta, così la libreria non la scandisce mentre si riempie.
-        Directory.CreateDirectory(staging).Attributes |= FileAttributes.Hidden;
+        Directory.CreateDirectory(staging).Attributes |= System.IO.FileAttributes.Hidden;
         try
         {
             var chosen = items.Select(i => i.Key).ToHashSet();
