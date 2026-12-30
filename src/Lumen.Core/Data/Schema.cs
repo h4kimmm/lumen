@@ -99,5 +99,7 @@ internal static class Schema
             name TEXT NOT NULL COLLATE NOCASE,
             PRIMARY KEY (folder_id, name)) WITHOUT ROWID;
         """,
+        // Ritocchi: un elenco di valori, il file originale non viene toccato.
+        "ALTER TABLE photos ADD COLUMN edit TEXT;",
     ];
 }

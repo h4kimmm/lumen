@@ -16,7 +16,11 @@ public sealed record ShotDetails(string? Camera, string? Lens, double? FocalLeng
         try { directories = ImageMetadataReader.ReadMetadata(stream); }
         catch (Exception e) when (e is ImageProcessingException or MetadataException or IOException or ArgumentException
                                       or IndexOutOfRangeException or OverflowException or NotSupportedException) { return empty; }
+        return From(directories);
+    }
 
+    internal static ShotDetails From(IReadOnlyList<MetadataExtractor.Directory> directories)
+    {
         var main = directories.OfType<ExifIfd0Directory>().FirstOrDefault();
         var details = directories.OfType<ExifSubIfdDirectory>().ToList();
         return new ShotDetails(

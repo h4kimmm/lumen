@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Lumen.Core.Editing;
 using Lumen.Core.Search;
 using Microsoft.Data.Sqlite;
 
@@ -10,6 +11,14 @@ public sealed partial class LibraryDatabase
 {
     // Un file si vede se è sul disco e la sua cartella è ancora nella libreria.
     private const string Live = "f.missing=0 AND f.folder_id IN (SELECT id FROM folders WHERE removed=0)";
+
+    // Le misure come si vedono: dopo ritaglio e quarti di giro.
+    internal const string EditedWidth = "iif(p.edit IS NULL, f.width, edited_width(p.edit, f.width, f.height))";
+    internal const string EditedHeight = "iif(p.edit IS NULL, f.height, edited_height(p.edit, f.width, f.height))";
+    private const string Wide = $"iif(p.rotation % 180 = 0, {EditedWidth}, {EditedHeight})", Tall = $"iif(p.rotation % 180 = 0, {EditedHeight}, {EditedWidth})";
+
+    private static PhotoEdit? Edit(SqliteDataReader r, int column) => PhotoEdit.FromJson(r.IsDBNull(column) ? null : r.GetString(column));
+    private static string? Picture(SqliteDataReader r, int fingerprint, int edit) => PhotoItem.PictureOf(r.IsDBNull(fingerprint) ? null : r.GetString(fingerprint), Edit(r, edit));
 
     /// <summary>Le foto che soddisfano il filtro, nell'ordine chiesto.</summary>
     public IReadOnlyList<PhotoItem> Photos(PhotoFilter filter)
@@ -57,8 +66,8 @@ public sealed partial class LibraryDatabase
             // Le copie si contano tutte, anche quelle fuori dalla cartella che si sta guardando.
             var photos = Query($"""
                 SELECT p.id, f.folder_id, f.path, p.fingerprint, f.taken_at,
-                    iif(p.rotation % 180 = 0, f.width, f.height), iif(p.rotation % 180 = 0, f.height, f.width), p.favorite, f.cloud_only,
-                    (SELECT count(*) FROM files f WHERE f.photo_id=p.id AND {Live}), p.rotation,
+                    {Wide}, {Tall}, p.favorite, f.cloud_only,
+                    (SELECT count(*) FROM files f WHERE f.photo_id=p.id AND {Live}), p.rotation, p.edit,
                     min(f.cloud_only * 1000000000000 + f.id)
                 FROM files f JOIN photos p ON p.id=f.photo_id
                 WHERE {where}
@@ -66,7 +75,7 @@ public sealed partial class LibraryDatabase
                 ORDER BY {order}
                 """,
                 r => new PhotoItem(r.GetInt64(0), r.GetInt64(1), r.GetString(2), r.IsDBNull(3) ? null : r.GetString(3),
-                    new DateTime(r.GetInt64(4)), r.GetInt32(5), r.GetInt32(6), r.GetBoolean(7), r.GetBoolean(8), r.GetInt32(9), r.GetInt32(10)), [.. args]);
+                    new DateTime(r.GetInt64(4)), r.GetInt32(5), r.GetInt32(6), r.GetBoolean(7), r.GetBoolean(8), r.GetInt32(9), r.GetInt32(10), Edit(r, 11)), [.. args]);
             // Come in Esplora file: IMG_9 viene prima di IMG_10.
             if (filter.Sort == PhotoSort.Name) return [.. photos.OrderBy(p => Path.GetFileName(p.RelativePath), NameOrder)];
             return photos;
@@ -131,11 +140,11 @@ public sealed partial class LibraryDatabase
     public IReadOnlyList<DeletedFile> Deleted()
     {
         lock (_gate)
-            return Query("""
-                SELECT f.id, d.path, f.path, p.fingerprint, p.rotation, iif(p.rotation % 180 = 0, f.width, f.height), iif(p.rotation % 180 = 0, f.height, f.width)
+            return Query($"""
+                SELECT f.id, d.path, f.path, p.fingerprint, p.rotation, {Wide}, {Tall}, p.edit
                 FROM files f JOIN photos p ON p.id=f.photo_id JOIN folders d ON d.id=f.folder_id
                 WHERE f.missing=1 AND f.deleted_at IS NOT NULL ORDER BY f.deleted_at DESC, f.id
-                """, r => new DeletedFile(r.GetInt64(0), Path.Combine(r.GetString(1), r.GetString(2)), r.IsDBNull(3) ? null : r.GetString(3), r.GetInt32(4), r.GetInt32(5), r.GetInt32(6)));
+                """, r => new DeletedFile(r.GetInt64(0), Path.Combine(r.GetString(1), r.GetString(2)), Picture(r, 3, 7), r.GetInt32(4), r.GetInt32(5), r.GetInt32(6)));
     }
 
     /// <summary>Per ogni file visibile, la cartella in cui si trova.</summary>
@@ -161,6 +170,10 @@ public sealed partial class LibraryDatabase
     /// <summary>Un quarto di giro in senso orario rispetto a com'è adesso.</summary>
     public void Rotate(IEnumerable<long> ids) => Each("UPDATE photos SET rotation=(rotation + 90) % 360 WHERE id=$x", ids);
 
+    /// <summary>Salva il ritocco e i quarti di giro di una foto. Un ritocco vuoto la riporta com'era.</summary>
+    public void SetEdit(long id, PhotoEdit edit, int rotation) =>
+        Do("UPDATE photos SET edit=$e, rotation=$r WHERE id=$id", ("$e", edit.ToJson()), ("$r", (rotation % 360 + 360) % 360), ("$id", id));
+
     public IReadOnlyList<Album> Albums()
     {
         lock (_gate)
@@ -168,13 +181,13 @@ public sealed partial class LibraryDatabase
             var albums = Query($"""
                 SELECT a.id, a.name, (SELECT count(*) FROM album_photos ap WHERE ap.album_id=a.id
                     AND EXISTS (SELECT 1 FROM files f WHERE f.photo_id=ap.photo_id AND {Live})),
-                    (SELECT p.rotation || ' ' || p.fingerprint FROM album_photos ap JOIN photos p ON p.id=ap.photo_id JOIN files f ON f.photo_id=p.id
+                    (SELECT p.rotation || ' ' || p.fingerprint || ' ' || coalesce(p.edit, '') FROM album_photos ap JOIN photos p ON p.id=ap.photo_id JOIN files f ON f.photo_id=p.id
                      WHERE ap.album_id=a.id AND p.fingerprint IS NOT NULL AND {Live} ORDER BY f.taken_at DESC, p.id DESC LIMIT 1), a.rules
                 FROM albums a ORDER BY a.name COLLATE NOCASE, a.id
                 """, r =>
                 {
-                    var cover = r.IsDBNull(3) ? null : r.GetString(3).Split(' ', 2);
-                    return new Album(r.GetInt64(0), r.GetString(1), r.GetInt32(2), cover?[1], cover is null ? 0 : int.Parse(cover[0], CultureInfo.InvariantCulture),
+                    var cover = r.IsDBNull(3) ? null : r.GetString(3).Split(' ', 3);
+                    return new Album(r.GetInt64(0), r.GetString(1), r.GetInt32(2), cover is null ? null : PhotoItem.PictureOf(cover[1], PhotoEdit.FromJson(cover[2].Length == 0 ? null : cover[2])), cover is null ? 0 : int.Parse(cover[0], CultureInfo.InvariantCulture),
                         AlbumRules.FromJson(r.IsDBNull(4) ? null : r.GetString(4)));
                 });
             return [.. albums.Select(a => a.Rules is { } rules ? Matching(a, rules) : a)];
@@ -187,9 +200,9 @@ public sealed partial class LibraryDatabase
         var (condition, args) = rules.Condition();
         // Con max() SQLite prende impronta e rotazione dalla riga più recente.
         return Query($"""
-            SELECT count(DISTINCT p.id), max(iif(p.fingerprint IS NULL, 0, f.taken_at)), p.fingerprint, p.rotation
+            SELECT count(DISTINCT p.id), max(iif(p.fingerprint IS NULL, 0, f.taken_at)), p.fingerprint, p.rotation, p.edit
             FROM files f JOIN photos p ON p.id=f.photo_id WHERE {Live} AND ({condition})
-            """, r => album with { Count = r.GetInt32(0), Cover = r.IsDBNull(2) ? null : r.GetString(2), CoverRotation = r.IsDBNull(3) ? 0 : r.GetInt32(3) }, [.. args])[0];
+            """, r => album with { Count = r.GetInt32(0), Cover = Picture(r, 2, 4), CoverRotation = r.IsDBNull(3) ? 0 : r.GetInt32(3) }, [.. args])[0];
     }
 
     /// <param name="rules">Solo per un album intelligente.</param>

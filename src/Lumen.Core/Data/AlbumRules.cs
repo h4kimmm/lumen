@@ -34,7 +34,8 @@ public sealed record AlbumRules(bool All, IReadOnlyList<AlbumRule> Rules)
 
     private static string One(AlbumRule rule, string name, List<(string, object?)> args)
     {
-        const string turned = "p.rotation % 180 <> 0", wide = "f.width > f.height", tall = "f.width < f.height";
+        const string width = LibraryDatabase.EditedWidth, height = LibraryDatabase.EditedHeight;
+        const string turned = "p.rotation % 180 <> 0", wide = $"{width} > {height}", tall = $"{width} < {height}";
         switch (rule.Kind)
         {
             case RuleKind.Favorite: return "p.favorite=1";
@@ -46,7 +47,7 @@ public sealed record AlbumRules(bool All, IReadOnlyList<AlbumRule> Rules)
                 {
                     "landscape" => $"iif({turned}, {tall}, {wide})",
                     "portrait" => $"iif({turned}, {wide}, {tall})",
-                    "square" => "f.width = f.height AND f.width > 0",
+                    "square" => $"{width} = {height} AND f.width > 0",
                     _ => "0",
                 };
             case RuleKind.Format:

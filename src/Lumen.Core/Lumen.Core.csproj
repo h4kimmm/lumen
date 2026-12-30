@@ -6,6 +6,7 @@
   <ItemGroup>
     <PackageReference Include="MetadataExtractor" Version="2.10.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
   </ItemGroup>
   <ItemGroup><InternalsVisibleTo Include="Lumen.Core.Tests" /></ItemGroup>
 </Project>

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Lumen.Core.Editing;
 using Lumen.Core.Search;
 using Microsoft.Data.Sqlite;
 
@@ -22,6 +23,8 @@ public sealed partial class LibraryDatabase : IDisposable
             var library = new LibraryDatabase(db);
             library.Run("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;");
             db.CreateFunction("holds", (string? text, string word) => text is not null && SearchQuery.Fold(text).Contains(word, StringComparison.Ordinal), isDeterministic: true);
+            db.CreateFunction("edited_width", (string edit, int width, int height) => PhotoEdit.FromJson(edit)?.OutputSize(width, height).Width ?? width, isDeterministic: true);
+            db.CreateFunction("edited_height", (string edit, int width, int height) => PhotoEdit.FromJson(edit)?.OutputSize(width, height).Height ?? height, isDeterministic: true);
             library.Migrate(path);
             return library;
         }
@@ -234,7 +237,8 @@ public sealed partial class LibraryDatabase : IDisposable
             UPDATE photos SET
                 favorite=max(favorite, (SELECT favorite FROM photos WHERE id=$from)),
                 added_at=min(added_at, (SELECT added_at FROM photos WHERE id=$from)),
-                rotation=iif(rotation=0, (SELECT rotation FROM photos WHERE id=$from), rotation)
+                rotation=iif(rotation=0 AND edit IS NULL, (SELECT rotation FROM photos WHERE id=$from), rotation),
+                edit=iif(rotation=0, coalesce(edit, (SELECT edit FROM photos WHERE id=$from)), edit)
             WHERE id=$to;
             INSERT OR IGNORE INTO album_photos(album_id, photo_id) SELECT album_id, $to FROM album_photos WHERE photo_id=$from;
             INSERT OR IGNORE INTO photo_tags(tag_id, photo_id) SELECT tag_id, $to FROM photo_tags WHERE photo_id=$from;

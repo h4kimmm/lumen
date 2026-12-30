@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Lumen.Core.Data;
+using Lumen.Core.Editing;
 using Lumen.Core.Search;
 using Microsoft.Data.Sqlite;
 
@@ -167,6 +168,25 @@ public sealed class OrganizeTests : IDisposable
         // Larghi rispetto agli obiettivi: le macchine di prova sono lente. I valori veri si misurano sul PC.
         Assert.True(list < 1500 && search < 1500 && clock.ElapsedMilliseconds < 1500, $"elenco {list} ms, ricerca {search} ms, cartelle {clock.ElapsedMilliseconds} ms");
         Console.WriteLine($"MISURA elenco {list} ms, ricerca {search} ms, barra laterale {clock.ElapsedMilliseconds} ms");
+    }
+
+    [Fact]
+    public void An_edit_changes_shown_size_and_picture_and_an_empty_one_brings_the_photo_back()
+    {
+        var id = Add("a.jpg");
+        var before = _db.Photos(new())[0];
+        _db.AddToAlbum(_db.CreateAlbum("Mare"), [id]);
+        var edit = new PhotoEdit(Contrast: 20, Crop: new(0, 0, 0.5, 1));
+
+        _db.SetEdit(id, edit, 90);
+
+        var after = _db.Photos(new())[0];
+        Assert.Equal((before.Height, before.Width / 2, edit), (after.Width, after.Height, after.Edit));
+        Assert.StartsWith(before.Fingerprint + "-", after.Picture);
+        Assert.Equal((after.Picture, 90), (_db.Albums()[0].Cover, _db.Albums()[0].CoverRotation));
+
+        _db.SetEdit(id, PhotoEdit.None, 0);
+        Assert.Equal(before, _db.Photos(new())[0]);
     }
 
     [Fact]

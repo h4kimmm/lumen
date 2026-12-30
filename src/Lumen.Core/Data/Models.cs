@@ -1,3 +1,4 @@
+using Lumen.Core.Editing;
 using Lumen.Core.Imaging;
 using Lumen.Core.Search;
 
@@ -9,16 +10,22 @@ public sealed record LibraryFolder(long Id, string Path, IReadOnlySet<string>? P
 /// <summary>
 /// Una foto così come la vede l'interfaccia. File identici sono una foto sola: cartella e percorso
 /// indicano la copia mostrata, <paramref name="Copies"/> quante sono in tutto.
-/// Larghezza e altezza tengono già conto di <paramref name="Rotation"/>, i gradi in senso orario scelti in LUMEN.
+/// Larghezza e altezza sono quelle che si vedono: tengono già conto di <paramref name="Edit"/> e di
+/// <paramref name="Rotation"/>, i gradi in senso orario scelti in LUMEN.
 /// </summary>
 public sealed record PhotoItem(
     long Id, long FolderId, string RelativePath, string? Fingerprint,
-    DateTime TakenAt, int Width, int Height, bool IsFavorite, bool IsCloudOnly, int Copies = 1, int Rotation = 0)
+    DateTime TakenAt, int Width, int Height, bool IsFavorite, bool IsCloudOnly, int Copies = 1, int Rotation = 0, PhotoEdit? Edit = null)
 {
     /// <summary>La "cartella" di una foto aperta da Esplora file che non fa parte della libreria: il percorso è quello completo.</summary>
     public const long Outside = 0;
 
     public bool IsOutside => FolderId == Outside;
+
+    /// <summary>Il nome dell'anteprima: cambia con il contenuto del file e con i ritocchi.</summary>
+    public string? Picture => PictureOf(Fingerprint, Edit);
+
+    public static string? PictureOf(string? fingerprint, PhotoEdit? edit) => edit is null || fingerprint is null ? fingerprint : $"{fingerprint}-{edit.Key}";
 }
 
 /// <summary>Uno dei file che contengono la stessa foto.</summary>
@@ -28,9 +35,9 @@ public sealed record PhotoFile(long Id, long FolderId, string FolderPath, string
 }
 
 /// <summary>Un file che LUMEN ha messo nel Cestino, con ciò che serve a mostrarlo.</summary>
-public sealed record DeletedFile(long Id, string FullPath, string? Fingerprint, int Rotation, int Width, int Height);
+public sealed record DeletedFile(long Id, string FullPath, string? Picture, int Rotation, int Width, int Height);
 
-/// <param name="Cover">Impronta della foto più recente, per la miniatura.</param>
+/// <param name="Cover">Anteprima della foto più recente.</param>
 public sealed record Album(long Id, string Name, int Count, string? Cover = null, int CoverRotation = 0, AlbumRules? Rules = null);
 public sealed record LibraryCounts(int All, int Favorites, int Recent);
 public sealed record Category(long Id, string Name);

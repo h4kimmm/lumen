@@ -11,7 +11,7 @@ public sealed class ThumbnailStoreTests : IDisposable
         public Exception? Error;
         public bool Cancelled;
 
-        public async Task WriteThumbnailAsync(string source, string target, int maxSide, CancellationToken ct)
+        public async Task WriteThumbnailAsync(string source, string target, int maxSide, Lumen.Core.Editing.PhotoEdit? edit, CancellationToken ct)
         {
             Interlocked.Increment(ref Calls);
             await File.WriteAllTextAsync(target, "metà", CancellationToken.None);
@@ -64,7 +64,7 @@ public sealed class ThumbnailStoreTests : IDisposable
     public async Task Work_stops_only_when_nobody_waits_and_can_restart()
     {
         using var first = new CancellationTokenSource(); using var second = new CancellationTokenSource();
-        var a = _store.GetAsync("abcd", "x", first.Token); var b = _store.GetAsync("abcd", "x", second.Token);
+        var a = _store.GetAsync("abcd", "x", null, first.Token); var b = _store.GetAsync("abcd", "x", null, second.Token);
         while (_decoder.Calls == 0) await Task.Delay(5);
         first.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => a);
