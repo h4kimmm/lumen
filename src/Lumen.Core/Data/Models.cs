@@ -19,7 +19,9 @@ public sealed record PhotoFile(long Id, long FolderId, string FolderPath, string
     public string FullPath => Path.Combine(FolderPath, RelativePath);
 }
 
-public sealed record Album(long Id, string Name, int Count);
+/// <param name="Cover">Impronta della foto più recente, per la miniatura.</param>
+public sealed record Album(long Id, string Name, int Count, string? Cover = null);
+public sealed record LibraryCounts(int All, int Favorites, int Recent);
 public sealed record Category(long Id, string Name);
 
 /// <param name="Color">Indice nella tavolozza dell'interfaccia, che cambia tra tema chiaro e scuro.</param>

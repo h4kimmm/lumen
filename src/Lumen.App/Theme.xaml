@@ -4,32 +4,26 @@
 
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
-            <SolidColorBrush x:Key="PearlBrush" Color="#F6F6F4" />
+            <SolidColorBrush x:Key="PearlBrush" Color="#F7F7F5" />
             <SolidColorBrush x:Key="CanvasBrush" Color="#FFFFFF" />
-            <SolidColorBrush x:Key="SilverBrush" Color="#DFE1E4" />
-            <SolidColorBrush x:Key="GraphiteBrush" Color="#2B2D31" />
-            <SolidColorBrush x:Key="QuietBrush" Color="#5F636A" />
-            <SolidColorBrush x:Key="SelectedBrush" Color="#E6E8EB" />
+            <SolidColorBrush x:Key="SilverBrush" Color="#E8E9EB" />
+            <SolidColorBrush x:Key="GraphiteBrush" Color="#202124" />
+            <SolidColorBrush x:Key="QuietBrush" Color="#646870" />
+            <SolidColorBrush x:Key="SelectedBrush" Color="#14000000" />
             <SolidColorBrush x:Key="PlaceholderBrush" Color="#F1F2F3" />
             <SolidColorBrush x:Key="TickBrush" Color="#A9AEB5" />
-            <SolidColorBrush x:Key="LumenBlueBrush" Color="#1B5FD9" />
-            <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#E6E8EB" />
-            <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#E6E8EB" />
-            <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="#E6E8EB" />
+            <SolidColorBrush x:Key="LumenBlueBrush" Color="#477DD4" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
-            <SolidColorBrush x:Key="PearlBrush" Color="#1F2124" />
-            <SolidColorBrush x:Key="CanvasBrush" Color="#17181A" />
-            <SolidColorBrush x:Key="SilverBrush" Color="#303338" />
-            <SolidColorBrush x:Key="GraphiteBrush" Color="#ECEDEF" />
-            <SolidColorBrush x:Key="QuietBrush" Color="#A2A7AE" />
-            <SolidColorBrush x:Key="SelectedBrush" Color="#33363B" />
-            <SolidColorBrush x:Key="PlaceholderBrush" Color="#26282C" />
+            <SolidColorBrush x:Key="PearlBrush" Color="#202225" />
+            <SolidColorBrush x:Key="CanvasBrush" Color="#171819" />
+            <SolidColorBrush x:Key="SilverBrush" Color="#35373B" />
+            <SolidColorBrush x:Key="GraphiteBrush" Color="#F5F5F5" />
+            <SolidColorBrush x:Key="QuietBrush" Color="#A1A4AA" />
+            <SolidColorBrush x:Key="SelectedBrush" Color="#1AFFFFFF" />
+            <SolidColorBrush x:Key="PlaceholderBrush" Color="#292B2F" />
             <SolidColorBrush x:Key="TickBrush" Color="#6B7078" />
-            <SolidColorBrush x:Key="LumenBlueBrush" Color="#7DA9FF" />
-            <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#33363B" />
-            <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#33363B" />
-            <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="#33363B" />
+            <SolidColorBrush x:Key="LumenBlueBrush" Color="#6395E8" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="PearlBrush" Color="{ThemeResource SystemColorWindowColor}" />
@@ -46,8 +40,6 @@
 
     <!-- Windows 10 non ha la variante Variable: il sistema passa al carattere successivo. -->
     <FontFamily x:Key="LumenFont">Segoe UI Variable, Segoe UI</FontFamily>
-
-    <CornerRadius x:Key="ListViewItemCornerRadius">7</CornerRadius>
 
     <Style x:Key="BodyText" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource LumenFont}" />
@@ -78,9 +70,96 @@
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="CharacterSpacing" Value="-15" />
     </Style>
+    <Style x:Key="TitleText" TargetType="TextBlock" BasedOn="{StaticResource MonthText}">
+        <Setter Property="FontSize" Value="28" />
+    </Style>
     <Style x:Key="DayText" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
         <Setter Property="FontSize" Value="15" />
         <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style x:Key="SidebarButton" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{ThemeResource GraphiteBrush}" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="CornerRadius" Value="7" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Hover.Opacity" Value="0.55" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Hover.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Presenter.Opacity" Value="0.4" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Border x:Name="Hover" Background="{ThemeResource SelectedBrush}" Opacity="0" />
+                        <ContentPresenter x:Name="Presenter" Padding="{TemplateBinding Padding}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="SidebarRow" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{ThemeResource GraphiteBrush}" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="CornerRadius" Value="7" />
+        <Setter Property="Height" Value="34" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Hover.Opacity" Value="0.55" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Hover.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Presenter.Opacity" Value="0.4" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Border x:Name="Hover" Background="{ThemeResource SelectedBrush}" Opacity="0" />
+                        <ContentPresenter x:Name="Presenter" Padding="{TemplateBinding Padding}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="ActiveSidebarRow" TargetType="Button" BasedOn="{StaticResource SidebarRow}">
+        <Setter Property="Background" Value="{ThemeResource SelectedBrush}" />
     </Style>
 
     <Style x:Key="PhotoPlaceholder" TargetType="Border">
@@ -95,6 +174,14 @@
         <Setter Property="BorderBrush" Value="{ThemeResource CanvasBrush}" />
         <Setter Property="BorderThickness" Value="2" />
         <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style x:Key="SolidSidebar" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource PearlBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource SilverBrush}" />
+        <Setter Property="BorderThickness" Value="0,0,1,0" />
+    </Style>
+    <Style x:Key="VeiledSidebar" TargetType="Border" BasedOn="{StaticResource SolidSidebar}">
+        <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style x:Key="InspectorPanel" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource CanvasBrush}" />

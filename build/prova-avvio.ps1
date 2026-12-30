@@ -36,7 +36,7 @@ function Passo($nome, [scriptblock]$azione) {
 # Usa la Home come farebbe una persona: mouse, rotella, tastiera e Assistente vocale.
 function Interagisci($p) {
   $p.Refresh(); $finestra = [Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
-  $griglia = Trova $finestra 'Foto'; $r = $griglia.Current.BoundingRectangle; "Griglia: $r"
+  $griglia = Trova $finestra 'Griglia delle foto'; $r = $griglia.Current.BoundingRectangle; "Griglia: $r"
   $null = [Prova.Mouse]::SetForegroundWindow($p.MainWindowHandle)
   Passo 'cuore' { Punta ($r.X + 120) ($r.Y + 180); $null = Trova $finestra 'Aggiungi ai preferiti (F)' }
   Passo 'preferita' {
@@ -53,6 +53,33 @@ function Interagisci($p) {
     if ($primo -eq $secondo) { throw 'non si muove con la tastiera' }
   }
   Passo 'tastiera-griglia' { Tasti '+{TAB}'; Tasti '{RIGHT}'; "Focus su: $([Windows.Automation.AutomationElement]::FocusedElement.Current.Name)"; $null = Trova $finestra 'Scattata il' }
+  Passo 'cartelle' {
+    (Trova $finestra 'Chiudi foto').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 1
+    (Trova $finestra 'Apri foto').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 1
+    (Trova $finestra 'mare, 20 foto').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 2
+    $null = Trova $finestra '20 foto'
+  }
+  Passo 'nuovo-album' {
+    Tasti '+{F10}'; Tasti '{ESC}'
+    (Trova $finestra 'Nuovo album').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 1
+    Tasti 'Prova'; Tasti '{ENTER}'; Start-Sleep 1
+    $null = Trova $finestra 'Prova, 0 foto'
+  }
+  Passo 'menu-foto' {
+    (Trova $finestra 'Foto, 60 foto').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 2
+    $g = (Trova $finestra 'Griglia delle foto').Current.BoundingRectangle; Punta ($g.X + 80) ($g.Y + 200)
+    [Prova.Mouse]::mouse_event(8, 0, 0, 0, [IntPtr]::Zero); [Prova.Mouse]::mouse_event(16, 0, 0, 0, [IntPtr]::Zero); Start-Sleep 1
+    Tasti '{DOWN}'; Tasti '{DOWN}'; Tasti '{RIGHT}'
+  }
+  Passo 'album-con-foto' { Tasti '{ENTER}'; Start-Sleep 1; $null = Trova $finestra 'Prova, 1 foto' }
+  Passo 'ricerca' {
+    # Un clic vero: la barra del titolo non deve prenderselo.
+    $c = (Trova $finestra 'Cerca').Current.BoundingRectangle; Punta ($c.X + 60) ($c.Y + $c.Height / 2)
+    [Prova.Mouse]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [Prova.Mouse]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep 1
+    Tasti 'mare agosto 2026'; Start-Sleep 1
+    $null = Trova $finestra 'Risultati'; $null = Trova $finestra '7 foto'
+  }
+  Passo 'ricerca-vuota' { Tasti '{ESC}'; Tasti '^k'; Tasti 'zzz'; $null = Trova $finestra 'Nessuna foto trovata'; Tasti '{ESC}' }
   Passo 'pannello-chiuso' {
     (Trova $finestra 'Nascondi informazioni').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 1
     $null = Trova $finestra 'Mostra informazioni'

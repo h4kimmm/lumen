@@ -6,6 +6,10 @@ using Microsoft.UI.Dispatching;
 
 namespace Lumen.App.Services;
 
+/// <summary>Ciò che la barra laterale mostra, letto in una volta sola.</summary>
+public sealed record SidebarData(LibraryCounts Counts, IReadOnlyList<Album> Albums, IReadOnlyList<FolderNode> Folders,
+    IReadOnlyList<LibraryFolder> Roots, IReadOnlySet<long> Offline);
+
 /// <summary>Tiene la libreria allineata al disco e avvisa l'interfaccia. Gli eventi arrivano sul thread della finestra.</summary>
 public sealed class LibraryService : IDisposable
 {
@@ -35,6 +39,18 @@ public sealed class LibraryService : IDisposable
 
     public IReadOnlyList<LibraryFolder> Folders() => _db.Folders();
     public Task<IReadOnlyList<PhotoItem>> LoadAsync(PhotoFilter filter) => Task.Run(() => _db.Photos(filter));
+    public Task<SidebarData> LoadSidebarAsync() => Task.Run(() =>
+    {
+        var roots = _db.Folders();
+        return new SidebarData(_db.Counts(DateTime.UtcNow.AddDays(-Destination.RecentDays)), _db.Albums(), FolderTree.Build(roots, _db.Places()), roots, OfflineFolders);
+    });
+
+    public IReadOnlyList<Album> Albums() => _db.Albums();
+    public long CreateAlbum(string name) => _db.CreateAlbum(name);
+    public void RenameAlbum(long id, string name) => _db.RenameAlbum(id, name);
+    public void DeleteAlbum(long id) => _db.DeleteAlbum(id);
+    public void AddToAlbum(long album, IEnumerable<long> photos) => _db.AddToAlbum(album, photos);
+    public void RemoveFromAlbum(long album, IEnumerable<long> photos) => _db.RemoveFromAlbum(album, photos);
     public void SetFavorite(long id, bool favorite) => _db.SetFavorite(id, favorite);
 
     public FolderAddStatus AddFolder(string path)

@@ -85,12 +85,21 @@ public sealed partial class LibraryDatabase
     /// <summary>Segna i file come assenti subito, senza aspettare la scansione. Se tornano dal Cestino ritrovano tutto.</summary>
     public void MarkMissing(IEnumerable<long> fileIds) => Each("UPDATE files SET missing=1 WHERE id=$x", fileIds);
 
-    /// <summary>Le cartelle che contengono direttamente almeno una foto.</summary>
-    public IReadOnlyList<(long FolderId, string Directory)> Directories()
+    /// <summary>Per ogni file visibile, la cartella in cui si trova.</summary>
+    public IReadOnlyList<PhotoPlace> Places()
     {
-        List<(long Folder, string Path)> files;
-        lock (_gate) files = Query($"SELECT f.folder_id, f.path FROM files f WHERE {Live}", r => (r.GetInt64(0), r.GetString(1)));
-        return [.. files.Select(f => (f.Folder, Path.GetDirectoryName(f.Path) ?? "")).Distinct()];
+        List<PhotoPlace> files;
+        lock (_gate) files = Query($"SELECT f.folder_id, f.path, f.photo_id FROM files f WHERE {Live}", r => new PhotoPlace(r.GetInt64(0), r.GetString(1), r.GetInt64(2)));
+        return [.. files.Select(f => f with { Directory = Path.GetDirectoryName(f.Directory) ?? "" })];
+    }
+
+    public LibraryCounts Counts(DateTime recentSince)
+    {
+        lock (_gate)
+            return Query($"""
+                SELECT count(*), coalesce(sum(p.favorite), 0), coalesce(sum(p.added_at >= $since), 0) FROM photos p
+                WHERE EXISTS (SELECT 1 FROM files f WHERE f.photo_id=p.id AND {Live})
+                """, r => new LibraryCounts(r.GetInt32(0), r.GetInt32(1), r.GetInt32(2)), ("$since", recentSince.Ticks))[0];
     }
 
     public void SetFavorite(long id, bool favorite) => SetFavorite([id], favorite);
@@ -101,9 +110,11 @@ public sealed partial class LibraryDatabase
         lock (_gate)
             return Query($"""
                 SELECT a.id, a.name, (SELECT count(*) FROM album_photos ap WHERE ap.album_id=a.id
-                    AND EXISTS (SELECT 1 FROM files f WHERE f.photo_id=ap.photo_id AND {Live}))
+                    AND EXISTS (SELECT 1 FROM files f WHERE f.photo_id=ap.photo_id AND {Live})),
+                    (SELECT p.fingerprint FROM album_photos ap JOIN photos p ON p.id=ap.photo_id JOIN files f ON f.photo_id=p.id
+                     WHERE ap.album_id=a.id AND p.fingerprint IS NOT NULL AND {Live} ORDER BY f.taken_at DESC, p.id DESC LIMIT 1)
                 FROM albums a ORDER BY a.name COLLATE NOCASE, a.id
-                """, r => new Album(r.GetInt64(0), r.GetString(1), r.GetInt32(2)));
+                """, r => new Album(r.GetInt64(0), r.GetString(1), r.GetInt32(2), r.IsDBNull(3) ? null : r.GetString(3)));
     }
 
     public long CreateAlbum(string name) => Insert("INSERT INTO albums(name) VALUES ($n) RETURNING id", ("$n", Name(name)));

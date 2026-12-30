@@ -1,23 +1,22 @@
 using Lumen.App.Services;
 using Lumen.Core.Data;
 using Lumen.Core.Layout;
+using Lumen.Core.Search;
+using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.Windows.Storage.Pickers;
+using Microsoft.UI.Xaml.Media;
 
 namespace Lumen.App;
 
 public sealed partial class MainWindow : Window
 {
-    private enum Place { All, Favorites, Folder }
-    private sealed record Destination(Place Place, long? FolderId = null);
-
     private LibraryService? _library;
-    private Destination _destination = new(Place.All);
+    private Destination _destination = new(Place.Photos);
+    private string _search = "";
     private Dictionary<long, string> _folders = [];
-    private string _sidebarState = "";
     private bool _refreshing, _refreshAgain;
     private bool _wantsInspector = true;
 
@@ -34,14 +33,26 @@ public sealed partial class MainWindow : Window
             presenter.PreferredMinimumHeight = 600;
         }
         FitToScreen();
+        if (MicaController.IsSupported())
+        {
+            // Su Windows 11 la barra laterale prende il tono dello sfondo del PC; le foto restano su un piano opaco.
+            SystemBackdrop = new MicaBackdrop();
+            SidebarSurface.Style = (Style)Application.Current.Resources["VeiledSidebar"];
+        }
 
-        AutomationProperties.SetName(Sidebar, Texts.Get("Library"));
-        AutomationProperties.SetName(AddButton, Texts.Get("AddFolder"));
-        ToolTipService.SetToolTip(AddButton, Texts.Get("AddFolder"));
+        PrepareSearch();
+        Sidebar.Navigate += Go;
+        Sidebar.AddAlbum += () => Run(async () => await CreateAlbumAsync([]));
+        Sidebar.RenameAlbum += album => Run(() => RenameAlbumAsync(album));
+        Sidebar.DeleteAlbum += album => Run(() => DeleteAlbumAsync(album));
+        Sidebar.AddFolder += () => Run(AddFolderAsync);
+        Sidebar.RemoveFolder += folder => Run(() => RemoveFolderAsync(folder));
+        Sidebar.SetActive(_destination);
 
         Gallery.LayoutChanged += () => Timeline.SetMonths(TimelineScale.Build(Gallery.Layout), Gallery.Offset);
         Gallery.Scrolled += Timeline.SetOffset;
         Gallery.FavoriteToggled += ToggleFavorite;
+        Gallery.MenuRequested += ShowPhotoMenu;
         Gallery.SelectionChanged += _ => ShowInspector();
         ShowInspector();
         Timeline.Navigate += offset => Gallery.ScrollTo(offset);
@@ -86,23 +97,38 @@ public sealed partial class MainWindow : Window
             do
             {
                 _refreshAgain = false;
-                var destination = _destination;
-                var folders = _library.Folders();
-                _folders = folders.ToDictionary(f => f.Id, f => f.Path);
-                BuildSidebar(folders);
-                var photos = await _library.LoadAsync(new(Favorites: destination.Place == Place.Favorites, FolderId: destination.FolderId));
-                if (destination != _destination) { _refreshAgain = true; continue; }
-                Show(photos, folders.Count);
+                var (destination, search) = (_destination, _search);
+                var data = await _library.LoadSidebarAsync();
+                _folders = data.Roots.ToDictionary(f => f.Id, f => f.Path);
+                Sidebar.Show(data, _library.Thumbnails);
+                // L'album o la cartella che si stava guardando può non esserci più.
+                if (!Exists(destination, data) && destination == _destination)
+                {
+                    Go(new(Place.Photos));
+                    continue;
+                }
+                var filter = search.Length > 0 ? new PhotoFilter(Search: SearchQuery.Parse(search, DateOnly.FromDateTime(DateTime.Now))) : destination.Filter;
+                var photos = await _library.LoadAsync(filter);
+                if (destination != _destination || search != _search) { _refreshAgain = true; continue; }
+                Show(photos, data);
             } while (_refreshAgain);
         }
         catch (Exception e) { Log.Write(e); }
         finally { _refreshing = false; }
     }
 
-    private void Show(IReadOnlyList<PhotoItem> photos, int folderCount)
+    private static bool Exists(Destination destination, SidebarData data) => destination.Place switch
+    {
+        Place.Album => data.Albums.Any(a => a.Id == destination.Id),
+        Place.Folder => data.Roots.Any(f => f.Id == destination.Id),
+        _ => true,
+    };
+
+    private void Show(IReadOnlyList<PhotoItem> photos, SidebarData data)
     {
         Gallery.SetPhotos(photos, _library!.Thumbnails, PathOf);
         ShowInspector();
+        PageTitle.Text = PageName(data);
         Progress.IsActive = _library.IsScanning;
         Status.Text = _library.IsScanning ? Texts.Get("Scanning") : "";
         Count.Text = photos.Count > 0 ? Texts.Photos(photos.Count) : "";
@@ -112,10 +138,39 @@ public sealed partial class MainWindow : Window
             Empty.Visibility = Visibility.Collapsed;
             GalleryArea.Visibility = Visibility.Visible;
         }
-        else if (folderCount == 0) ShowEmpty(Texts.Get("EmptyTitle"), Texts.Get("EmptyBody"), canAdd: true);
+        else if (data.Roots.Count == 0) ShowEmpty(Texts.Get("EmptyTitle"), Texts.Get("EmptyBody"), canAdd: true);
+        else if (_search.Length > 0) ShowEmpty(Texts.Get("NoResultsTitle"), Texts.Get("NoResultsBody"), canAdd: false);
         else if (_destination.Place == Place.Favorites) ShowEmpty(Texts.Get("NoFavoritesTitle"), Texts.Get("NoFavoritesBody"), canAdd: false);
+        else if (_destination.Place == Place.Album) ShowEmpty(Texts.Get("EmptyAlbumTitle"), Texts.Get("EmptyAlbumBody"), canAdd: false);
         else if (_library.IsScanning) ShowEmpty(Texts.Get("Scanning"), "", canAdd: false);
-        else ShowEmpty(Texts.Get("NoPhotosTitle"), Texts.Get("NoPhotosBody"), canAdd: _destination.Place == Place.All);
+        else if (_destination.Place == Place.Recent) ShowEmpty(Texts.Get("NoPhotosTitle"), Texts.Get("NoRecentBody"), canAdd: false);
+        else ShowEmpty(Texts.Get("NoPhotosTitle"), Texts.Get("NoPhotosBody"), canAdd: _destination.Place == Place.Photos);
+    }
+
+    private string PageName(SidebarData data)
+    {
+        if (_search.Length > 0) return Texts.Get("SearchResults");
+        switch (_destination.Place)
+        {
+            case Place.Favorites: return Texts.Get("Favorites");
+            case Place.Recent: return Texts.Get("Recent");
+            case Place.Album: return data.Albums.First(a => a.Id == _destination.Id).Name;
+            case Place.Folder:
+                var path = Path.Combine(_folders[_destination.Id], _destination.SubPath);
+                return Path.GetFileName(path) is { Length: > 0 } name ? name : path;
+            default: return Texts.Get("AllPhotos");
+        }
+    }
+
+    private void Go(Destination destination)
+    {
+        var searching = _search.Length > 0;
+        if (destination == _destination && !searching) return;
+        _destination = destination;
+        _search = SearchBox.Text = "";
+        Sidebar.SetActive(destination);
+        Gallery.ScrollTo(0);
+        Refresh();
     }
 
     private string PathOf(PhotoItem photo) =>
@@ -149,112 +204,4 @@ public sealed partial class MainWindow : Window
         // Resta misurata, così la griglia è pronta appena arriva la prima foto.
         GalleryArea.Visibility = Visibility.Visible;
     }
-
-    private void BuildSidebar(IReadOnlyList<LibraryFolder> folders)
-    {
-        var offline = _library!.OfflineFolders;
-        var state = string.Join('|', folders.Select(f => $"{f.Id}:{f.Path}:{offline.Contains(f.Id)}"));
-        if (state == _sidebarState && Sidebar.Items.Count > 0) return;
-        _sidebarState = state;
-
-        Sidebar.SelectionChanged -= OnSidebarChanged;
-        Sidebar.Items.Clear();
-        Sidebar.Items.Add(Item(new Destination(Place.All), "\uE8B9", Texts.Get("AllPhotos")));
-        Sidebar.Items.Add(Item(new Destination(Place.Favorites), "\uEB51", Texts.Get("Favorites")));
-        if (folders.Count > 0)
-            Sidebar.Items.Add(new ListViewItem
-            {
-                Content = new TextBlock { Text = Texts.Get("FoldersSection/Text"), Style = (Style)Application.Current.Resources["SectionText"] },
-                IsEnabled = false, Margin = new Thickness(0, 18, 0, 0), IsTabStop = false,
-            });
-        foreach (var folder in folders)
-        {
-            var name = Path.GetFileName(folder.Path) is { Length: > 0 } last ? last : folder.Path;
-            var isOffline = offline.Contains(folder.Id);
-            var item = Item(new Destination(Place.Folder, folder.Id), isOffline ? "\uE8CD" : "\uE8B7", name);
-            ToolTipService.SetToolTip(item, isOffline ? $"{folder.Path}\n{Texts.Get("FolderOffline")}" : folder.Path);
-            if (isOffline) item.Opacity = 0.6;
-            var remove = new MenuFlyoutItem { Text = Texts.Get("RemoveFolder") };
-            remove.Click += async (_, _) => await RemoveFolderAsync(folder, name);
-            item.ContextFlyout = new MenuFlyout { Items = { remove } };
-            Sidebar.Items.Add(item);
-        }
-        var selected = Sidebar.Items.OfType<ListViewItem>().FirstOrDefault(i => _destination.Equals(i.Tag));
-        if (selected is null)
-        {
-            _destination = new(Place.All);
-            _refreshAgain = true;
-            selected = (ListViewItem)Sidebar.Items[0];
-        }
-        Sidebar.SelectedItem = selected;
-        MarkActive();
-        Sidebar.SelectionChanged += OnSidebarChanged;
-    }
-
-    private static ListViewItem Item(Destination destination, string glyph, string name)
-    {
-        var row = new Grid { ColumnSpacing = 11, ColumnDefinitions = { new() { Width = GridLength.Auto }, new() } };
-        row.Children.Add(new FontIcon { Glyph = glyph, Style = (Style)Application.Current.Resources["SidebarIcon"] });
-        var text = new TextBlock { Text = name, Style = (Style)Application.Current.Resources["BodyText"], VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(text, 1);
-        row.Children.Add(text);
-        var item = new ListViewItem { Content = row, Tag = destination };
-        AutomationProperties.SetName(item, name);
-        return item;
-    }
-
-    /// <summary>La voce scelta ha testo in grassetto e icona blu, oltre allo sfondo grigio.</summary>
-    private void MarkActive()
-    {
-        foreach (var item in Sidebar.Items.OfType<ListViewItem>())
-        {
-            if (item.Content is not Grid row) continue;
-            var active = ReferenceEquals(item, Sidebar.SelectedItem);
-            ((FontIcon)row.Children[0]).Style = (Style)Application.Current.Resources[active ? "ActiveSidebarIcon" : "SidebarIcon"];
-            ((TextBlock)row.Children[1]).Style = (Style)Application.Current.Resources[active ? "ActiveText" : "BodyText"];
-        }
-    }
-
-    private void OnSidebarChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (Sidebar.SelectedItem is not ListViewItem { Tag: Destination destination } || destination == _destination) return;
-        _destination = destination;
-        MarkActive();
-        Gallery.ScrollTo(0);
-        Refresh();
-    }
-
-    private void ToggleFavorite(PhotoItem photo)
-    {
-        _library?.SetFavorite(photo.Id, !photo.IsFavorite);
-        Refresh();
-    }
-
-    private async void OnAddFolder(object sender, RoutedEventArgs e)
-    {
-        if (_library is null) return;
-        try
-        {
-            var picker = new FolderPicker(AppWindow.Id) { SuggestedStartLocation = PickerLocationId.PicturesLibrary };
-            if (await picker.PickSingleFolderAsync() is not { } picked) return;
-            if (_library.AddFolder(picked.Path) == FolderAddStatus.AlreadyIncluded)
-                await Dialog(Texts.Get("FolderAlreadyIncluded"), picked.Path).ShowAsync();
-            Refresh();
-        }
-        catch (Exception error) { Log.Write(error); }
-    }
-
-    private async Task RemoveFolderAsync(LibraryFolder folder, string name)
-    {
-        var dialog = Dialog(Texts.Format("RemoveFolderTitle", name), Texts.Get("RemoveFolderBody"));
-        dialog.PrimaryButtonText = Texts.Get("RemoveFolder");
-        dialog.CloseButtonText = Texts.Get("Cancel");
-        dialog.DefaultButton = ContentDialogButton.Close;
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
-        _library?.RemoveFolder(folder.Id);
-        Refresh();
-    }
-
-    private ContentDialog Dialog(string title, string body) =>
-        new() { XamlRoot = Root.XamlRoot, Title = title, Content = body, CloseButtonText = "OK" };
 }

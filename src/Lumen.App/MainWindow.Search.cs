@@ -1,0 +1,61 @@
+using Lumen.App.Services;
+using Microsoft.UI.Input;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Windows.Foundation;
+using Windows.Graphics;
+using Windows.System;
+
+namespace Lumen.App;
+
+/// <summary>Il campo di ricerca nella barra del titolo.</summary>
+public sealed partial class MainWindow
+{
+    private static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(180);
+    private int _typed;
+
+    private void PrepareSearch()
+    {
+        AutomationProperties.SetName(SearchBox, Texts.Get("SearchName"));
+        ToolTipService.SetToolTip(SearchBox, Texts.Get("SearchHint"));
+        // La barra del titolo serve a spostare la finestra e si prende i clic: il campo va escluso.
+        SearchBox.SizeChanged += (_, _) => LetClicksThrough();
+        Root.SizeChanged += (_, _) => LetClicksThrough();
+        Root.Loaded += (_, _) => { LetClicksThrough(); Root.XamlRoot.Changed += (_, _) => LetClicksThrough(); };
+
+        var shortcut = new KeyboardAccelerator { Key = VirtualKey.K, Modifiers = VirtualKeyModifiers.Control };
+        shortcut.Invoked += (_, e) => { e.Handled = true; SearchBox.Focus(FocusState.Keyboard); };
+        Root.KeyboardAccelerators.Add(shortcut);
+        Root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
+        SearchBox.KeyDown += (_, e) =>
+        {
+            if (e.Key != VirtualKey.Escape || SearchBox.Text.Length == 0) return;
+            e.Handled = true;
+            SearchBox.Text = "";
+        };
+    }
+
+    private void LetClicksThrough()
+    {
+        if (Root.XamlRoot is not { } root || SearchBox.ActualWidth <= 0) return;
+        var box = SearchBox.TransformToVisual(null).TransformBounds(new Rect(0, 0, SearchBox.ActualWidth, SearchBox.ActualHeight));
+        var scale = root.RasterizationScale;
+        InputNonClientPointerSource.GetForWindowId(AppWindow.Id).SetRegionRects(NonClientRegionKind.Passthrough,
+            [new RectInt32((int)(box.X * scale), (int)(box.Y * scale), (int)(box.Width * scale), (int)(box.Height * scale))]);
+    }
+
+    private async void OnSearchChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    {
+        // Si cerca quando chi scrive fa una pausa, non a ogni lettera.
+        var mine = ++_typed;
+        await Task.Delay(TypingPause);
+        var text = SearchBox.Text.Trim();
+        if (mine != _typed || text == _search) return;
+        _search = text;
+        Sidebar.SetActive(text.Length > 0 ? null : _destination);
+        Gallery.ScrollTo(0);
+        Refresh();
+    }
+}

@@ -64,6 +64,7 @@ public sealed class OrganizeTests : IDisposable
         var (sea, best) = (_db.CreateAlbum("Mare"), _db.CreateAlbum(" Belle "));
         _db.AddToAlbum(sea, [a, b, a]); _db.AddToAlbum(best, [a]);
         Assert.Equal([("Belle", 1), ("Mare", 2)], _db.Albums().Select(x => (x.Name, x.Count)));
+        Assert.Equal("fb.jpg", _db.Albums()[1].Cover);
         _db.RemoveFromAlbum(sea, [b]);
         Assert.Equal(a, Assert.Single(_db.Photos(new(AlbumId: sea))).Id);
         _db.DeleteAlbum(sea);
@@ -96,8 +97,9 @@ public sealed class OrganizeTests : IDisposable
         string P(params string[] parts) => Path.Combine(parts);
         Add("a.jpg"); Add(P("Mare", "b.jpg")); Add(P("Mare", "Sera", "c.jpg")); Add(P("Mare nero", "d.jpg"));
         Assert.Equal(2, _db.Photos(new(FolderId: _folder, SubPath: "mare")).Count);
-        var root = Assert.Single(FolderTree.Build(_db.Folders(), _db.Directories()));
-        Assert.Equal(["Mare", "Mare nero"], root.Children.Select(c => c.Name));
+        var root = Assert.Single(FolderTree.Build(_db.Folders(), _db.Places()));
+        Assert.Equal([("Mare", 2), ("Mare nero", 1)], root.Children.Select(c => (c.Name, c.Count)));
+        Assert.Equal(4, root.Count);
         Assert.Equal(P("Mare", "Sera"), Assert.Single(root.Children[0].Children).SubPath);
     }
 
@@ -106,6 +108,7 @@ public sealed class OrganizeTests : IDisposable
     {
         Add("a.jpg");
         Assert.Single(_db.Photos(new(AddedSince: DateTime.UtcNow.AddDays(-30))));
+        Assert.Equal(new(1, 0, 1), _db.Counts(DateTime.UtcNow.AddDays(-30)));
         Assert.Empty(_db.Photos(new(AddedSince: DateTime.UtcNow.AddMinutes(1))));
     }
 
@@ -160,9 +163,9 @@ public sealed class OrganizeTests : IDisposable
         var list = clock.ElapsedMilliseconds; clock.Restart();
         Assert.NotEmpty(Find("img_4999 cartella"));
         var search = clock.ElapsedMilliseconds; clock.Restart();
-        _db.Directories();
+        FolderTree.Build(_db.Folders(), _db.Places()); _db.Counts(DateTime.UtcNow); _db.Albums();
         // Larghi rispetto agli obiettivi: le macchine di prova sono lente. I valori veri si misurano sul PC.
         Assert.True(list < 1500 && search < 1500 && clock.ElapsedMilliseconds < 1500, $"elenco {list} ms, ricerca {search} ms, cartelle {clock.ElapsedMilliseconds} ms");
-        Console.WriteLine($"MISURA elenco {list} ms, ricerca {search} ms, cartelle {clock.ElapsedMilliseconds} ms");
+        Console.WriteLine($"MISURA elenco {list} ms, ricerca {search} ms, barra laterale {clock.ElapsedMilliseconds} ms");
     }
 }

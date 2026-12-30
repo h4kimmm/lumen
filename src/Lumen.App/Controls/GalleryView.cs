@@ -40,6 +40,8 @@ public sealed partial class GalleryView : UserControl
     public event Action<double>? Scrolled;
     public event Action<PhotoItem>? FavoriteToggled;
     public event Action<PhotoItem>? SelectionChanged;
+    /// <summary>Tasto destro, tasto Menu o Maiusc+F10 su una foto, con il punto in cui aprire il menu.</summary>
+    public event Action<PhotoItem, FrameworkElement, Windows.Foundation.Point>? MenuRequested;
 
     public PhotoItem? Selected => IndexOf(_selectedId) is >= 0 and var index ? _photos[index] : null;
 
@@ -72,6 +74,7 @@ public sealed partial class GalleryView : UserControl
             // Arrivando con Tab si deve vedere subito da quale foto si parte.
             if (FocusState == FocusState.Keyboard && IndexOf(_selectedId) < 0) Select(FirstVisible(), true);
         };
+        ContextRequested += OnContextRequested;
         KeyDown += OnKeyDown;
         // Lo ScrollViewer consumerebbe le frecce prima di noi.
         _scroll.PreviewKeyDown += OnKeyDown;
@@ -256,6 +259,28 @@ public sealed partial class GalleryView : UserControl
     {
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.List;
         protected override string GetClassNameCore() => nameof(GalleryView);
+    }
+
+    private void OnContextRequested(UIElement sender, ContextRequestedEventArgs e)
+    {
+        int index;
+        Windows.Foundation.Point point;
+        if (e.TryGetPosition(this, out point))
+        {
+            var cell = VisualTreeHelper.FindElementsInHostCoordinates(TransformToVisual(null).TransformPoint(point), _canvas).OfType<PhotoCell>().FirstOrDefault();
+            index = cell?.Photo is null ? -1 : cell.Index;
+        }
+        else
+        {
+            // Da tastiera il menu si apre al centro della foto selezionata.
+            index = IndexOf(_selectedId);
+            if (RowOf(index) is { } row && index >= 0)
+                point = new(_layout.CellX[index] + _layout.CellWidth[index] / 2, Math.Clamp(row.Top + row.Height / 2 - _scroll.VerticalOffset, 0, ActualHeight));
+        }
+        if (index < 0) return;
+        e.Handled = true;
+        Select(index, false);
+        MenuRequested?.Invoke(_photos[index], this, point);
     }
 
     private int IndexOf(long? id)

@@ -4,53 +4,46 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Lumen.App.Controls"
     Title="LUMEN">
-    <Grid x:Name="Root" Background="{ThemeResource CanvasBrush}">
+    <Grid x:Name="Root">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="232" />
+            <ColumnDefinition Width="236" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
-            <RowDefinition Height="64" />
+            <RowDefinition Height="60" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Border Grid.RowSpan="2" Background="{ThemeResource PearlBrush}" BorderBrush="{ThemeResource SilverBrush}" BorderThickness="0,0,1,0" />
+        <Border x:Name="SidebarSurface" Grid.RowSpan="3" Style="{StaticResource SolidSidebar}" />
+        <Border Grid.Column="1" Grid.RowSpan="3" Background="{ThemeResource CanvasBrush}" />
         <Grid x:Name="DragArea" Grid.ColumnSpan="2" Background="Transparent" />
-        <TextBlock Text="Lumen" Style="{StaticResource BodyText}" FontSize="17" FontWeight="SemiBold" Margin="22,18,0,0" IsHitTestVisible="False" />
+        <TextBlock Text="LUMEN" Style="{StaticResource BodyText}" FontSize="16" FontWeight="SemiBold" CharacterSpacing="60" Margin="22,18,0,0" IsHitTestVisible="False" />
 
-        <ListView x:Name="Sidebar" Grid.Row="1" Margin="12,0,12,14" SelectionMode="Single" SelectionChanged="OnSidebarChanged">
-            <ListView.Resources>
-                <x:Boolean x:Key="ListViewItemSelectionIndicatorVisualEnabled">False</x:Boolean>
-            </ListView.Resources>
-            <ListView.ItemContainerTransitions>
-                <TransitionCollection />
-            </ListView.ItemContainerTransitions>
-            <ListView.ItemContainerStyle>
-                <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
-                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                    <Setter Property="MinHeight" Value="36" />
-                    <Setter Property="Padding" Value="10,0" />
-                    <Setter Property="Margin" Value="0" />
-                </Style>
-            </ListView.ItemContainerStyle>
-        </ListView>
+        <controls:SidebarView x:Name="Sidebar" Grid.Row="1" Grid.RowSpan="2" />
 
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="28,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left" IsHitTestVisible="False">
-            <TextBlock x:Name="Count" Style="{StaticResource QuietText}" VerticalAlignment="Center" />
-            <ProgressRing x:Name="Progress" Width="16" Height="16" MinWidth="16" MinHeight="16" IsActive="False" Foreground="{ThemeResource QuietBrush}" />
-            <TextBlock x:Name="Status" Style="{StaticResource QuietText}" VerticalAlignment="Center" />
-        </StackPanel>
-        <Button x:Name="AddButton" Grid.Column="1" Width="40" Height="40" Padding="0" Margin="0,0,152,0" HorizontalAlignment="Right" VerticalAlignment="Center"
-                Background="Transparent" BorderThickness="0" Click="OnAddFolder">
-            <FontIcon Glyph="&#xE710;" FontSize="16" />
-        </Button>
+        <Grid Grid.Column="1" Margin="28,0,160,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="520" />
+            </Grid.ColumnDefinitions>
+            <AutoSuggestBox x:Name="SearchBox" x:Uid="SearchBox" QueryIcon="Find" VerticalAlignment="Center" TextChanged="OnSearchChanged" />
+        </Grid>
 
-        <Button x:Name="InspectorButton" Grid.Column="1" Width="40" Height="40" Padding="0" Margin="0,0,196,0" HorizontalAlignment="Right" VerticalAlignment="Center"
-                Background="Transparent" BorderThickness="0" Click="OnToggleInspector" IsEnabled="False">
-            <FontIcon Glyph="&#xE90D;" FontSize="16" />
-        </Button>
+        <Grid Grid.Row="1" Grid.Column="1" Margin="28,2,20,14">
+            <StackPanel Margin="0,0,56,0">
+                <TextBlock x:Name="PageTitle" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level1" />
+                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,2,0,0" MinHeight="18">
+                    <TextBlock x:Name="Count" Style="{StaticResource QuietText}" VerticalAlignment="Center" />
+                    <ProgressRing x:Name="Progress" Width="14" Height="14" MinWidth="14" MinHeight="14" IsActive="False" Foreground="{ThemeResource QuietBrush}" />
+                    <TextBlock x:Name="Status" Style="{StaticResource QuietText}" VerticalAlignment="Center" />
+                </StackPanel>
+            </StackPanel>
+            <Button x:Name="InspectorButton" Style="{StaticResource SidebarButton}" Width="40" Height="40" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnToggleInspector" IsEnabled="False">
+                <FontIcon Glyph="&#xE90D;" FontSize="16" />
+            </Button>
+        </Grid>
 
-        <Grid x:Name="GalleryArea" Grid.Row="1" Grid.Column="1">
+        <Grid x:Name="GalleryArea" Grid.Row="2" Grid.Column="1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="80" />
@@ -61,7 +54,7 @@
             <controls:InspectorView x:Name="Inspector" Grid.Column="2" Visibility="Collapsed" />
         </Grid>
 
-        <StackPanel x:Name="Empty" Grid.Row="1" Grid.Column="1" MaxWidth="420" Spacing="10" Margin="28,0,28,64" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">
+        <StackPanel x:Name="Empty" Grid.Row="2" Grid.Column="1" MaxWidth="420" Spacing="10" Margin="28,0,28,64" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">
             <TextBlock x:Name="EmptyTitle" Style="{StaticResource DayText}" FontSize="24" TextWrapping="Wrap" />
             <TextBlock x:Name="EmptyBody" Style="{StaticResource QuietText}" FontSize="15" TextWrapping="Wrap" />
             <Button x:Name="EmptyButton" x:Uid="AddFolderButton" Style="{StaticResource AccentButtonStyle}" Margin="0,10,0,0" Click="OnAddFolder" />
