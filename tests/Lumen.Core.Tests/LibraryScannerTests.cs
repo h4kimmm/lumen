@@ -25,7 +25,8 @@ public sealed class LibraryScannerTests : IDisposable
         return new LibraryScanner(_disk, batch).Scan(_db.Folders(), _db.KnownFiles(), c => { _batches++; _db.Apply(c); });
     }
 
-    private PhotoItem Photo(string path) => Assert.Single(_db.Timeline(), p => p.RelativePath == path);
+    private PhotoItem Photo(string path) => Assert.Single(_db.Timeline(), p => Slashes(p.RelativePath) == path);
+    private static string Slashes(string path) => path.Replace('\\', '/');
     private long Favorite(string path) { var id = Photo(path).Id; _db.SetFavorite(id, true); return id; }
     private void AssertKept(long id, string path) { var p = Photo(path); Assert.Equal((id, true), (p.Id, p.IsFavorite)); }
 
@@ -34,7 +35,7 @@ public sealed class LibraryScannerTests : IDisposable
     {
         _disk.Put("/foto/a.jpg", "a"); _disk.Put("/foto/mare/b.HEIC", "b"); _disk.Put("/foto/note.txt", "x");
         Assert.Equal(2, Scan().Seen);
-        Assert.Equal(["a.jpg", "mare/b.HEIC"], _db.Timeline().Select(p => p.RelativePath).Order());
+        Assert.Equal(["a.jpg", "mare/b.HEIC"], _db.Timeline().Select(p => Slashes(p.RelativePath)).Order());
         Scan();
         Assert.Empty(_disk.Opened);
         Assert.Equal(0, _batches);
@@ -124,7 +125,7 @@ public sealed class LibraryScannerTests : IDisposable
     {
         _disk.Put("/foto/a.jpg", "a"); Scan();
         _disk.Offline.Add("/foto");
-        Assert.Equal("/foto", Assert.Single(Scan().OfflineFolders).Path);
+        Assert.Equal("/foto", FakeDisk.Key(Assert.Single(Scan().OfflineFolders).Path));
         Assert.Single(_db.Timeline());
     }
 
@@ -142,8 +143,8 @@ public sealed class LibraryScannerTests : IDisposable
     {
         _disk.Put("/foto/privata/a.jpg", "a"); _disk.Put("/foto/b.jpg", "b"); Scan();
         _disk.Denied.Add("/foto/privata"); _disk.Files.Remove("/foto/b.jpg");
-        Assert.Contains("/foto/privata", Scan().Unreadable);
-        Assert.Equal("privata/a.jpg", Assert.Single(_db.Timeline()).RelativePath);
+        Assert.Contains("/foto/privata", Scan().Unreadable.Select(FakeDisk.Key));
+        Assert.Equal("privata/a.jpg", Slashes(Assert.Single(_db.Timeline()).RelativePath));
     }
 
     [Fact]

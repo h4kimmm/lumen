@@ -8,6 +8,15 @@ concurrency:
   group: ${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test Lumen.Tests.slnx -c Release
   build:
     runs-on: windows-latest
     timeout-minutes: 30
@@ -16,7 +25,6 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
-      - run: dotnet test Lumen.Tests.slnx -c Release
       - run: dotnet publish src/Lumen.App -c Release -r win-x64 -p:Platform=x64 -o artifacts/app
       - name: Prova di avvio
         shell: pwsh

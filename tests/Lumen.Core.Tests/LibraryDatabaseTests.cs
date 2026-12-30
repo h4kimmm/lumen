@@ -60,7 +60,7 @@ public sealed class LibraryDatabaseTests : IDisposable
         Assert.Equal(FolderAddStatus.AbsorbedExisting, status);
         Assert.Single(_db.Folders());
         var photo = Assert.Single(_db.Timeline());
-        Assert.Equal((parent, "mare/a.jpg", true), (photo.FolderId, photo.RelativePath, photo.IsFavorite));
+        Assert.Equal((parent, Path.Combine("mare", "a.jpg"), true), (photo.FolderId, photo.RelativePath, photo.IsFavorite));
     }
 
     [Fact]

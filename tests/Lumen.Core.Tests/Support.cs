@@ -59,15 +59,19 @@ public sealed class FakeDisk : IFileSource
     public List<string> Opened { get; } = [];
     public string? UnplugWhenListing { get; set; }
 
+    /// <summary>Su Windows "/foto" diventa "D:\foto": i test usano sempre la forma breve con le barre.</summary>
+    public static string Key(string path) => "/" + path[Path.GetPathRoot(path)!.Length..].Replace('\\', '/').TrimEnd('/');
+
     public FakeFile Put(string path, string content, long modified = 1) =>
         Files[path] = new FakeFile { Content = System.Text.Encoding.UTF8.GetBytes(content), Modified = modified };
 
     public void Move(string from, string to) { Files[to] = Files[from]; Files.Remove(from); }
 
-    public bool DirectoryExists(string path) => !Offline.Any(o => path.StartsWith(o));
+    public bool DirectoryExists(string path) => !Offline.Any(o => Key(path).StartsWith(o));
 
     public IReadOnlyList<FileEntry> List(string directory)
     {
+        directory = Key(directory);
         if (directory == UnplugWhenListing) Offline.Add("/foto");
         if (!DirectoryExists(directory)) throw new DirectoryNotFoundException(directory);
         if (Denied.Contains(directory)) throw new UnauthorizedAccessException(directory);
@@ -80,6 +84,7 @@ public sealed class FakeDisk : IFileSource
 
     public Stream OpenRead(string path)
     {
+        path = Key(path);
         Opened.Add(path);
         if (Files[path].Locked) throw new IOException("occupato");
         return new MemoryStream(Files[path].Content, writable: false);
