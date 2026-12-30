@@ -137,6 +137,14 @@ function Interagisci($p) {
     $q = Start-Process $Exe -ArgumentList "`"$foto\mare\foto3.jpg`"" -PassThru; $null = $q.WaitForExit(15000)
     Start-Sleep 2; $null = Trova $finestra 'foto3.jpg'; $null = Trova $finestra 'Ruota'; Tasti '{ESC}'
   }
+  Passo 'aggiungi-foto' { Premi 'Aggiungi foto'; $null = Trova $finestra 'Aggiungi una cartella' }
+  Passo 'foto-singola' {
+    # Un byte in più dopo la fine dell'immagine: per LUMEN è un'altra foto, non una copia di foto1.
+    $unica = Join-Path $env:RUNNER_TEMP 'altrove\unica.jpg'
+    [IO.File]::WriteAllBytes($unica, [IO.File]::ReadAllBytes("$foto\foto1.jpg") + [byte]7)
+    Premi 'Aggiungi singole foto'; Start-Sleep 3; Tasti $unica; Scatta 'scelta-file'; Tasti '{ENTER}'; Start-Sleep 5
+    $null = Trova $finestra 'Foto, 61 foto'; $null = Trova $finestra 'altrove, 1 foto'
+  }
 }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $foto = Join-Path $env:RUNNER_TEMP 'foto'; New-Item -ItemType Directory -Force "$foto\mare" | Out-Null

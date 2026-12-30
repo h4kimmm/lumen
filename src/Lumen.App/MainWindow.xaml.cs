@@ -52,6 +52,7 @@ public sealed partial class MainWindow : Window
         Sidebar.PhotosDropped += (album, photos) => Run(() => { _library!.Data.AddToAlbum(album, photos); return Task.CompletedTask; });
         Sidebar.SetActive(_destination);
 
+        PrepareAddMenu();
         Gallery.SetSize(_settings.PhotoSize);
         SizeSlider.Value = Math.Clamp(_settings.PhotoSize, 0, 3);
         SizeSlider.ValueChanged += (_, e) =>
@@ -162,7 +163,7 @@ public sealed partial class MainWindow : Window
         PageTitle.Text = PageName(data);
         Status.Text = "";
         Progress.IsActive = false;
-        GalleryArea.Visibility = InspectorButton.Visibility = Visibility.Collapsed;
+        GalleryArea.Visibility = GalleryActions.Visibility = Visibility.Collapsed;
         var bin = place == Place.Bin ? await Task.Run(() => RecycleBin.Find(_library!.Data.Deleted())) : [];
         if (place != _destination.Place) return;
         Count.Text = "";
@@ -186,7 +187,7 @@ public sealed partial class MainWindow : Window
         foreach (var (page, element) in new (Place, UIElement)[] { (Place.Tags, Tags), (Place.Albums, Albums), (Place.Bin, Bin), (Place.Bin, BinActions), (Place.Settings, SettingsPage) })
             element.Visibility = page == place ? Visibility.Visible : Visibility.Collapsed;
         PageNote.Visibility = place == Place.Bin ? Visibility.Visible : Visibility.Collapsed;
-        PageHeader.Margin = new Thickness(0, 0, place == Place.Bin ? 300 : 56, 0);
+        PageHeader.Margin = new Thickness(0, 0, place == Place.Bin ? 300 : 210, 0);
     }
 
     /// <summary>La riga o la finestra da cui si arriva non c'è più: la tastiera passa alle foto.</summary>
@@ -195,7 +196,7 @@ public sealed partial class MainWindow : Window
     private void Show(IReadOnlyList<PhotoItem> photos, SidebarData data)
     {
         ShowPage(null);
-        InspectorButton.Visibility = Visibility.Visible;
+        GalleryActions.Visibility = Visibility.Visible;
         Gallery.SetPhotos(photos, _library!.Thumbnails, PathOf);
         if (Viewer.IsOpen) Viewer.Update(photos);
         ShowInspector();

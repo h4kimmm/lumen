@@ -178,4 +178,11 @@
   <data name="AddTo"><value>Aggiungi a "{0}"</value></data>
   <data name="SizeLabel.Text"><value>Grandezza</value></data>
   <data name="SizeSlider.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name"><value>Grandezza delle foto</value></data>
+  <data name="AddPhotos.Text"><value>Aggiungi foto</value></data>
+  <data name="AddPhotosName"><value>Aggiungi foto</value></data>
+  <data name="AddFolderTitle"><value>Aggiungi una cartella</value></data>
+  <data name="AddFolderNote"><value>Le foto restano lì e LUMEN segue le novità.</value></data>
+  <data name="AddSingleTitle"><value>Aggiungi singole foto</value></data>
+  <data name="AddSingleNote"><value>Restano dove sono, senza il resto della cartella.</value></data>
+  <data name="PhotosAlreadyIncluded"><value>Queste foto sono già in LUMEN.</value></data>
 </root>
