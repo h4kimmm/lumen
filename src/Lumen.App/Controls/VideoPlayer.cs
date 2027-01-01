@@ -53,7 +53,7 @@ public sealed partial class VideoPlayer : UserControl
             ShowSound();
         };
         _clock.Tick += (_, _) => ShowTime();
-        var row = new Grid { ColumnSpacing = 8, ColumnDefinitions = { new() { Width = GridLength.Auto }, new() { Width = GridLength.Auto }, new(), new() { Width = GridLength.Auto }, new() { Width = GridLength.Auto } } };
+        var row = new Grid { ColumnSpacing = 12, ColumnDefinitions = { new() { Width = GridLength.Auto }, new() { Width = GridLength.Auto }, new(), new() { Width = GridLength.Auto }, new() { Width = GridLength.Auto } } };
         var parts = new FrameworkElement[] { _play, _time, _position, _mute, _volume };
         for (var i = 0; i < parts.Length; i++) { Grid.SetColumn(parts[i], i); row.Children.Add(parts[i]); }
         Content = row;

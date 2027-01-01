@@ -151,9 +151,9 @@
   <data name="InBin"><value>{0} nel Cestino</value></data>
   <data name="NoBinTitle"><value>Nessuna foto eliminata</value></data>
   <data name="NoBinBody"><value>Le foto che elimini da LUMEN vanno nel Cestino di Windows, e finché sono lì le ritrovi in questa pagina.</value></data>
-  <data name="DeletedToday"><value>Eliminata oggi</value></data>
-  <data name="DeletedYesterday"><value>Eliminata ieri</value></data>
-  <data name="DeletedOn"><value>Eliminata il {0}</value></data>
+  <data name="DeletedToday"><value>Nel Cestino da oggi</value></data>
+  <data name="DeletedYesterday"><value>Nel Cestino da ieri</value></data>
+  <data name="DeletedOn"><value>Nel Cestino: {0}</value></data>
   <data name="RestoreButton.Content"><value>Ripristina</value></data>
   <data name="DeleteForeverButton.Content"><value>Elimina per sempre</value></data>
   <data name="DeleteForever"><value>Elimina per sempre</value></data>
@@ -382,4 +382,5 @@
   <data name="InfoLength"><value>Durata</value></data>
   <data name="VideoTitle"><value>Windows non riesce a riprodurre questo video</value></data>
   <data name="VideoBody"><value>Di solito manca un'estensione di Microsoft Store: gli iPhone e molti telefoni registrano in HEVC. Installala e riapri LUMEN. Può essere a pagamento.</value></data>
+  <data name="InfoFilmed"><value>Girato il</value></data>
 </root>

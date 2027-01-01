@@ -10,6 +10,8 @@ foreach ($f in 'mov/with-gps.mov', 'mov/apple-livephoto-quicktime.mov', 'mts/Son
 $env:LUMEN_DATA = Join-Path $env:RUNNER_TEMP 'dati-video'; $env:LUMEN_FOLDER = $cartella
 $prima = Get-ChildItem $cartella | Get-FileHash
 "Componenti multimediali: $((Get-WindowsFeature Server-Media-Foundation -ErrorAction SilentlyContinue).InstallState)"
+# Su Windows Server Esplora file mostra solo icone; su un PC mostra le anteprime. Si provano tutte e due le strade.
+if ($env:ANTEPRIME) { $chiave = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'; "IconsOnly era: $((Get-ItemProperty $chiave).IconsOnly)"; Set-ItemProperty $chiave IconsOnly 0 -Type DWord; Stop-Process -Name explorer -Force; Start-Sleep 5 }
 $p = Start-Process $Exe -PassThru; Start-Sleep 18; $finestra = Finestra $p
 function Cursore($nome) {
   $c = [Windows.Automation.AndCondition]::new([Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $nome),
@@ -21,7 +23,9 @@ function Apri($nome) { Tasti '^k'; Tasti '^a'; Tasti $nome; Start-Sleep 3; (Trov
 function Pulisci { Tasti '^k'; Tasti '^a'; Tasti '{DEL}'; Start-Sleep 2 }
 Passo 'video-griglia' {
   Aspetta 30 { (Conta) -eq '3 foto e 9 video' }; $null = Trova $finestra 'Foto, 12 elementi'; Start-Sleep 5
-  $nomi = $finestra.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ -match '\.(mp4|mov|avi|wmv|mkv|jpg),' }; $nomi
+  $nomi = foreach ($tasto in '{HOME}', '{END}') { (Trova $finestra 'Griglia delle foto').SetFocus(); Tasti $tasto; Start-Sleep 3; Scatta "video-griglia-$($tasto.Trim('{}'))"
+    $finestra.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ -match '\.(mp4|mov|avi|wmv|mkv|jpg),' } }
+  $nomi; $pronte = @(Get-ChildItem "$env:LUMEN_DATA" -Recurse -Filter *.jpg).Count; "Anteprime pronte: $pronte"; if ($pronte -lt 8) { throw 'mancano le anteprime dei video' }
   foreach ($atteso in 'spiaggia.mp4*video di 0:08', 'vecchio.wmv*video di 0:03', 'vecchio.avi*video di 0:03', 'schermo.mkv*video di 0:03') { if (-not ($nomi -like $atteso)) { throw "manca $atteso" } }
 }
 Passo 'video-info' { Tasti '^k'; Tasti 'iphone'; Start-Sleep 3; (Trova $finestra 'Griglia delle foto').SetFocus(); Tasti '{HOME}'; Start-Sleep 2; $null = Trova $finestra 'Apple iPhone 15 Pro'; $null = Trova $finestra '11 ago 2026, 21:15'; $null = Trova $finestra '0:02' }

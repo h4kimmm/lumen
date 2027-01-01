@@ -141,6 +141,8 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/installa
       - shell: pwsh
+        env:
+          ANTEPRIME: ${{ matrix.os == 'windows-2025' && '1' || '' }}
         run: ./build/prova-video.ps1 -Exe $env:LUMEN_EXE -Out artifacts/schermate
   prestazioni:
     needs: build

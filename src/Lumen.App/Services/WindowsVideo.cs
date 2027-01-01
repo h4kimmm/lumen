@@ -2,8 +2,10 @@ using System.Runtime.InteropServices.WindowsRuntime;
 using Lumen.Core.Editing;
 using Lumen.Core.Imaging;
 using Windows.Graphics.Imaging;
+using Windows.Media.Editing;
 using Windows.Storage;
 using Windows.Storage.FileProperties;
+using Windows.Storage.Streams;
 
 namespace Lumen.App.Services;
 
@@ -32,19 +34,43 @@ public static class WindowsVideo
             (int)width, (int)height, video.Duration > TimeSpan.Zero ? video.Duration : null);
     }
 
-    /// <summary>Un fotogramma, lo stesso che mostra Esplora file. Un video senza il suo codec non ne ha.</summary>
+    /// <summary>Un fotogramma, se possibile lo stesso che mostra Esplora file. Un video senza il suo codec non ne ha.</summary>
     public static async Task<Pixels> FrameAsync(string path, uint side, CancellationToken ct)
     {
         var file = await StorageFile.GetFileFromPathAsync(path).AsTask().ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
+        try { return await ShellFrameAsync(file, side).ConfigureAwait(false); }
+        // Chi ha scelto "Mostra sempre le icone, mai le anteprime" in Esplora file non ne riceve: il fotogramma si prende dal video.
+        catch (Exception e) when (e is not OperationCanceledException) { ct.ThrowIfCancellationRequested(); }
+        return await OwnFrameAsync(file, side).ConfigureAwait(false);
+    }
+
+    private static async Task<Pixels> OwnFrameAsync(StorageFile file, uint side)
+    {
+        var clip = await MediaClip.CreateFromFileAsync(file).AsTask().ConfigureAwait(false);
+        var size = clip.GetVideoEncodingProperties();
+        var video = new MediaComposition();
+        video.Clips.Add(clip);
+        // All'inizio molti video sono neri o mossi: si guarda un poco più avanti.
+        var when = TimeSpan.FromTicks(Math.Min(clip.OriginalDuration.Ticks / 4, TimeSpan.TicksPerSecond));
+        var scale = Math.Min(1, side / (double)Math.Max(size.Width, size.Height));
+        using var picture = await video.GetThumbnailAsync(when, (int)Math.Round(size.Width * scale), (int)Math.Round(size.Height * scale), VideoFramePrecision.NearestFrame).AsTask().ConfigureAwait(false);
+        return await PixelsAsync(picture).ConfigureAwait(false);
+    }
+
+    private static async Task<Pixels> ShellFrameAsync(StorageFile file, uint side)
+    {
         using var picture = await file.GetThumbnailAsync(ThumbnailMode.SingleItem, side, ThumbnailOptions.ResizeThumbnail).AsTask().ConfigureAwait(false);
-        ct.ThrowIfCancellationRequested();
         // Quando non ci riesce Windows dà l'icona del programma che apre i video: non è un'anteprima.
         if (picture is null || picture.Type != ThumbnailType.Image) throw new InvalidDataException("Windows non ha un fotogramma di questo video.");
+        return await PixelsAsync(picture).ConfigureAwait(false);
+    }
+
+    private static async Task<Pixels> PixelsAsync(IRandomAccessStream picture)
+    {
         var decoder = await BitmapDecoder.CreateAsync(picture).AsTask().ConfigureAwait(false);
         var data = await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, new BitmapTransform(),
             ExifOrientationMode.RespectExifOrientation, ColorManagementMode.ColorManageToSRgb).AsTask().ConfigureAwait(false);
-        ct.ThrowIfCancellationRequested();
         var bgra = data.DetachPixelData();
         for (var i = 3; i < bgra.Length; i += 4) bgra[i] = 255;
         return new Pixels(bgra, (int)decoder.OrientedPixelWidth, (int)decoder.OrientedPixelHeight);

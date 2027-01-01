@@ -92,8 +92,8 @@ public sealed partial class InspectorView : UserControl
         info.Add(Texts.Get("InfoName"), Path.GetFileName(photo.RelativePath));
         info.Add(Texts.Get("InfoFormat"), Texts.PhotoFormat(photo.RelativePath));
         if (photo.Width > 0) info.Add(Texts.Get("InfoResolution"), $"{photo.Width} × {photo.Height}");
-        if (photo.Duration is { } length) info.Add(Texts.Get("InfoLength"), Texts.Length(length));
-        if (!photo.IsOutside) info.Add(Texts.Get("InfoTaken"), Texts.Moment(photo.TakenAt));
+        if (photo.Duration is { } length) info.Add(Texts.Get("InfoLength"), Texts.Lasting(length));
+        if (!photo.IsOutside) info.Add(Texts.Get(photo.IsVideo ? "InfoFilmed" : "InfoTaken"), Texts.Moment(photo.TakenAt));
         var texts = new StackPanel { Spacing = 6 };
         info.Children.Add(texts);
         var commands = new FlowPanel { Margin = new Thickness(0, 6, 0, 0) };

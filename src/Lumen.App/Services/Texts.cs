@@ -51,6 +51,8 @@ public static class Texts
     public static string Photos(IEnumerable<Lumen.Core.Data.PhotoItem> photos) => Photos(photos.Select(p => p.RelativePath));
     private static string One(int count, string key) => count == 1 ? Get(key + "One") : Format(key + "Many", Number(count));
 
+    /// <summary>La durata di un video: anche il più breve dura almeno un secondo.</summary>
+    public static string Lasting(TimeSpan time) => Length(TimeSpan.FromSeconds(Math.Max(1, Math.Round(time.TotalSeconds))));
     /// <summary>"0:07", "12:30" o "1:02:30".</summary>
     public static string Length(TimeSpan time) => time.ToString(time.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss", CultureInfo.InvariantCulture);
 
