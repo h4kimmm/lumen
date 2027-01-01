@@ -1,16 +1,16 @@
 # Prestazioni e prove della versione 0.6.0
 
-Misure del 1 gennaio 2027 con 50.012 foto, tutte già analizzate, su una macchina di GitHub (Windows Server 2025, 4 processori virtuali, nessuna scheda grafica). Un PC vero può dare numeri diversi: qui il disegno della finestra è tutto a carico del processore.
+Due serie di misure del 1 gennaio 2027 con 50.012 foto, tutte già analizzate, su una macchina di GitHub (Windows Server 2025, 4 processori virtuali, nessuna scheda grafica). Un PC vero può dare numeri diversi: qui il disegno della finestra è tutto a carico del processore.
 
 | | Obiettivo | Misurato |
 | --- | --- | --- |
-| Dall'avvio alla griglia visibile | meno di 2 s | 1,9 s la prima volta, poi 1,1-1,2 s |
-| Scorrimento della griglia | 60 fotogrammi al secondo | 16 ms in media, 95 su 100 entro 19 ms |
-| Apertura di una foto da 12 megapixel | meno di 200 ms | 97 ms la prima, poi 22-45 ms |
-| Risultati della ricerca | meno di 300 ms | 118-291 ms |
-| Memoria durante lo scorrimento | meno di 500 MB | 329 MB |
+| Dall'avvio alla griglia visibile | meno di 2 s | 1,9-2,0 s la prima volta, poi 1,1-1,3 s |
+| Scorrimento della griglia | 60 fotogrammi al secondo | 16-18 ms in media |
+| Apertura di una foto da 12 megapixel | meno di 200 ms | 97-109 ms la prima, poi 22-45 ms |
+| Risultati della ricerca | meno di 300 ms | 118-317 ms: la più lenta, una descrizione su tutte le foto, è al limite |
+| Memoria durante lo scorrimento | meno di 500 MB | 329-341 MB |
 
-Saltando da un anno all'altro con la linea del tempo c'è stata una pausa di 0,43 s, una volta sola nella prova. Dopo aver aperto molte foto grandi la memoria in uso sale a 555 MB.
+Saltando da un anno all'altro con la linea del tempo c'è stata una pausa di 0,43 s, una volta sola. Dopo aver aperto molte foto grandi la memoria in uso sale a 555-599 MB.
 
 `build/prestazioni.ps1` ripete le misure a ogni modifica.
 
