@@ -7,7 +7,7 @@ Copy-Item "$cartella\foto2.jpg" "$cartella\IMG_0042.JPG"; [IO.File]::AppendAllTe
 # Un video vero di iPhone in HEVC: su questi computer manca il codec.
 $da = 'https://raw.githubusercontent.com/drewnoakes/metadata-extractor-images/HEAD'
 foreach ($f in 'mov/with-gps.mov', 'mov/apple-livephoto-quicktime.mov', 'mts/Sony%20ILCE-7M3%20(A7M3).mts') { Invoke-WebRequest "$da/$f" -OutFile "$cartella\$([uri]::UnescapeDataString((Split-Path $f -Leaf)))" -MaximumRetryCount 4 -RetryIntervalSec 5 }
-$env:LUMEN_DATA = Join-Path $env:RUNNER_TEMP 'dati-video'; $env:LUMEN_FOLDER = $cartella
+$env:LUMEN_DATA = Join-Path $env:RUNNER_TEMP 'dati-video'; $env:LUMEN_FOLDER = $cartella; $env:LUMEN_MISURE = Join-Path $Out 'misure.txt'
 $prima = Get-ChildItem $cartella | Get-FileHash
 "Componenti multimediali: $((Get-WindowsFeature Server-Media-Foundation -ErrorAction SilentlyContinue).InstallState)"
 # Su Windows Server Esplora file mostra solo icone; su un PC mostra le anteprime. Si provano tutte e due le strade.
@@ -23,10 +23,16 @@ function Apri($nome) { Tasti '^k'; Tasti '^a'; Tasti $nome; Start-Sleep 3; (Trov
 function Pulisci { Tasti '^k'; Tasti '^a'; Tasti '{DEL}'; Start-Sleep 2 }
 Passo 'video-griglia' {
   Aspetta 30 { (Conta) -eq '3 foto e 9 video' }; $null = Trova $finestra 'Foto, 12 elementi'; Start-Sleep 5
-  $nomi = foreach ($tasto in '{HOME}', '{END}') { (Trova $finestra 'Griglia delle foto').SetFocus(); Tasti $tasto; Start-Sleep 3; Scatta "video-griglia-$($tasto.Trim('{}'))"
+  $nomi = foreach ($tasto in '{HOME}', '{PGDN}', '{PGDN}', '{PGDN}', '{PGDN}', '{END}') { (Trova $finestra 'Griglia delle foto').SetFocus(); Tasti $tasto; Start-Sleep 2
     $finestra.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ -match '\.(mp4|mov|avi|wmv|mkv|jpg),' } }
-  $nomi; $pronte = @(Get-ChildItem "$env:LUMEN_DATA" -Recurse -Filter *.jpg).Count; "Anteprime pronte: $pronte"; if ($pronte -lt 8) { throw 'mancano le anteprime dei video' }
+  $nomi | Select-Object -Unique
   foreach ($atteso in 'spiaggia.mp4*video di 0:08', 'vecchio.wmv*video di 0:03', 'vecchio.avi*video di 0:03', 'schermo.mkv*video di 0:03') { if (-not ($nomi -like $atteso)) { throw "manca $atteso" } }
+}
+Passo 'video-anteprime' {
+  function Pronte { @(Get-ChildItem "$env:LUMEN_DATA\Anteprime" -Recurse -Filter *.jpg).Count }
+  # Tre foto e otto video: a quello in HEVC manca il codec. Ciò che esce dallo schermo smette di essere preparato, quindi si ripassa.
+  foreach ($giro in 1..4) { foreach ($t in '{HOME}', '{PGDN}', '{PGDN}', '{PGDN}', '{END}') { if ((Pronte) -lt 11) { Tasti $t; Start-Sleep 2 } } }
+  "Anteprime pronte: $(Pronte)"; Tasti '{HOME}'; Start-Sleep 1; if ((Pronte) -lt 11) { throw 'mancano le anteprime dei video' }
 }
 Passo 'video-info' { Tasti '^k'; Tasti 'iphone'; Start-Sleep 3; (Trova $finestra 'Griglia delle foto').SetFocus(); Tasti '{HOME}'; Start-Sleep 2; $null = Trova $finestra 'Apple iPhone 15 Pro'; $null = Trova $finestra '11 ago 2026, 21:15'; $null = Trova $finestra '0:02' }
 Passo 'video-aperto' { Apri 'spiaggia'; $null = Trova $finestra 'Pausa (Spazio)'; $a = Posizione; Start-Sleep 1; Scatta 'video-in-corso'; $b = Posizione; "Posizione $a, poi $b"; if ($b -le $a) { throw 'il video non avanza' } }
@@ -55,6 +61,7 @@ Passo 'video-cestino' {
 }
 Passo 'video-fuori' { $q = Start-Process $Exe -ArgumentList "`"$((Resolve-Path "$PSScriptRoot\..\tests\video\spiaggia.mp4").Path)`"" -PassThru; $null = $q.WaitForExit(15000); Start-Sleep 4; $null = Trova $finestra 'Fuori dalla libreria, solo da guardare'; $null = Trova $finestra 'spiaggia.mp4' }
 Passo 'video-chiusura' { Chiudi $p; $script:chiusa = $true }
+Get-Content $env:LUMEN_MISURE -ErrorAction SilentlyContinue | ForEach-Object { "MISURA $_" }
 $dopo = Get-ChildItem $cartella | Get-FileHash
 if (Compare-Object $prima $dopo -Property Path, Hash) { $errori.Add('un originale è cambiato') } else { 'Originali intatti' }
 Registro "$env:LUMEN_DATA\lumen.log"

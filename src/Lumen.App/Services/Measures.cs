@@ -30,6 +30,9 @@ public static class Measures
         return () => AtNextFrame(() => Write(name, Stopwatch.GetElapsedTime(from).TotalMilliseconds));
     }
 
+    /// <summary>Un lavoro in sottofondo già finito.</summary>
+    public static void Took(string name, long from) { if (On) Write(name, Stopwatch.GetElapsedTime(from).TotalMilliseconds); }
+
     public static void Scrolled() => _lastScroll = Stopwatch.GetTimestamp();
 
     private static void OnFrame()

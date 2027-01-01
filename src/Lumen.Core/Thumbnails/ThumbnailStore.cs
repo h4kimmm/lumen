@@ -20,7 +20,8 @@ public sealed class ThumbnailStore(string directory, IImageDecoder decoder, int 
 
     private readonly Dictionary<string, Job> _jobs = [];
     private readonly HashSet<string> _failed = [];
-    private readonly SemaphoreSlim _slots = new(parallelism);
+    // I video sono più lenti e hanno posti loro: non devono far aspettare le foto.
+    private readonly SemaphoreSlim _slots = new(parallelism), _videoSlots = new(2);
 
     public string PathFor(string picture) => Path.Combine(directory, picture[..2], picture + ".jpg");
 
@@ -83,7 +84,8 @@ public sealed class ThumbnailStore(string directory, IImageDecoder decoder, int 
         var temp = $"{target}.{Guid.NewGuid():N}.tmp";
         try
         {
-            await _slots.WaitAsync(ct).ConfigureAwait(false);
+            var slots = Scanning.PhotoFormats.IsVideo(source) ? _videoSlots : _slots;
+            await slots.WaitAsync(ct).ConfigureAwait(false);
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
@@ -93,7 +95,7 @@ public sealed class ThumbnailStore(string directory, IImageDecoder decoder, int 
             }
             finally
             {
-                _slots.Release();
+                slots.Release();
             }
         }
         catch (OperationCanceledException)

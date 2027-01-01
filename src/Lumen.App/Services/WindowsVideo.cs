@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Lumen.Core.Editing;
 using Lumen.Core.Imaging;
@@ -13,6 +14,8 @@ namespace Lumen.App.Services;
 public static class WindowsVideo
 {
     private const string Encoded = "System.Media.DateEncoded";
+    // Ogni fotogramma preso dal video apre un lettore intero: tanti insieme rallenterebbero il PC.
+    private static readonly SemaphoreSlim OneAtATime = new(1);
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
     /// <returns>Null se Windows non conosce questo formato. Da chiamare fuori dal thread della finestra.</returns>
@@ -42,7 +45,15 @@ public static class WindowsVideo
         try { return await ShellFrameAsync(file, side).ConfigureAwait(false); }
         // Chi ha scelto "Mostra sempre le icone, mai le anteprime" in Esplora file non ne riceve: il fotogramma si prende dal video.
         catch (Exception e) when (e is not OperationCanceledException) { ct.ThrowIfCancellationRequested(); }
-        return await OwnFrameAsync(file, side).ConfigureAwait(false);
+        await OneAtATime.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var from = Stopwatch.GetTimestamp();
+            try { return await OwnFrameAsync(file, side).WaitAsync(Patience, ct).ConfigureAwait(false); }
+            catch (TimeoutException e) { throw new InvalidDataException("Windows non riesce a leggere questo video in tempo.", e); }
+            finally { Measures.Took($"fotogramma di {Path.GetFileName(path)}", from); }
+        }
+        finally { OneAtATime.Release(); }
     }
 
     private static async Task<Pixels> OwnFrameAsync(StorageFile file, uint side)
@@ -54,7 +65,7 @@ public static class WindowsVideo
         // All'inizio molti video sono neri o mossi: si guarda un poco più avanti.
         var when = TimeSpan.FromTicks(Math.Min(clip.OriginalDuration.Ticks / 4, TimeSpan.TicksPerSecond));
         var scale = Math.Min(1, side / (double)Math.Max(size.Width, size.Height));
-        using var picture = await video.GetThumbnailAsync(when, (int)Math.Round(size.Width * scale), (int)Math.Round(size.Height * scale), VideoFramePrecision.NearestFrame).AsTask().ConfigureAwait(false);
+        using var picture = await video.GetThumbnailAsync(when, (int)Math.Round(size.Width * scale), (int)Math.Round(size.Height * scale), VideoFramePrecision.NearestKeyFrame).AsTask().ConfigureAwait(false);
         return await PixelsAsync(picture).ConfigureAwait(false);
     }
 
