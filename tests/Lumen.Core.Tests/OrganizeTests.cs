@@ -123,6 +123,15 @@ public sealed class OrganizeTests : IDisposable
     }
 
     [Fact]
+    public void Search_finds_the_photos_of_a_smart_album_by_its_name()
+    {
+        _db.Apply(Sample.Adding(Sample.Scanned(_folder, "a.jpg", "sa"), Sample.Scanned(_folder, "b.png", "sb")));
+        _db.CreateAlbum("Ritagli", new(true, [new(RuleKind.Format, "png")]));
+        Assert.Equal("b.png", Assert.Single(_db.Photos(new(Search: SearchQuery.Parse("ritagli", new(2026, 8, 30))))).RelativePath);
+        Assert.Empty(_db.Photos(new(Search: SearchQuery.Parse("ritagli mare", new(2026, 8, 30)))));
+    }
+
+    [Fact]
     public void Search_reads_names_albums_tags_camera_and_dates()
     {
         var sea = Add("IMG_1.jpg", new(2025, 8, 22, 9, 0, 0), "Pixel 9");

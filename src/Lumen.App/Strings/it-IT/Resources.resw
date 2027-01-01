@@ -172,6 +172,14 @@
   <data name="About"><value>Informazioni su LUMEN</value></data>
   <data name="Version"><value>Versione {0}</value></data>
   <data name="AboutBody"><value>LUMEN funziona senza connessione e non invia le tue foto da nessuna parte.</value></data>
+  <data name="Licenses"><value>Licenze dei componenti</value></data>
+  <data name="HeicTitle"><value>Windows non riesce a leggere questa foto HEIC</value></data>
+  <data name="HeicBody"><value>Di solito mancano due estensioni di Microsoft Store. Installale entrambe e riapri LUMEN. Quella per HEVC può essere a pagamento.</value></data>
+  <data name="HeifExtension"><value>Estensioni per immagini HEIF</value></data>
+  <data name="HevcExtension"><value>Estensioni video HEVC</value></data>
+  <data name="DownloadTitle"><value>Scaricare {0} foto dal cloud?</value></data>
+  <data name="DownloadBody"><value>Queste foto non sono sul PC. Per esportarle vanno prima scaricate, e poi restano anche qui.</value></data>
+  <data name="Download"><value>Scarica ed esporta</value></data>
   <data name="SourceCode"><value>Codice sorgente su GitHub</value></data>
   <data name="OutsideLibrary"><value>Fuori dalla libreria, solo da guardare</value></data>
   <data name="EditAlbum"><value>Modifica album</value></data>

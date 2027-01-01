@@ -37,6 +37,7 @@ public sealed partial class ViewerView : UserControl
     private readonly DispatcherTimer _idle = new() { Interval = TimeSpan.FromSeconds(2.5) };
     private readonly TextBlock _name = new() { Style = Styled("DayText") }, _date = new() { Style = Styled("QuietText") };
     private readonly TextBlock _message = new() { Style = Styled("QuietText"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 20) };
+    private readonly StackPanel _codecs = Codecs();
     private readonly ProgressRing _ring = new() { Width = 24, Height = 24, IsActive = false, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _back, _edit, _compare, _alike, _heart, _rotate, _showInfo, _fullScreen, _previous, _next;
     private readonly FontIcon _heartIcon = new() { FontSize = 16 };
@@ -139,7 +140,7 @@ public sealed partial class ViewerView : UserControl
             if (Photo is not null) { _detail = Detail.Thumbnail; Apply(Math.Fit()); Load(); }
         };
 
-        foreach (var child in new FrameworkElement[] { _stage, _ring, _message, _previous, _next }) _body.Children.Add(child);
+        foreach (var child in new FrameworkElement[] { _stage, _ring, _message, _codecs, _previous, _next }) _body.Children.Add(child);
         _top.Children.Add(_barScrim); _top.Children.Add(_bar);
         _bottom.Children.Add(_footScrim); _bottom.Children.Add(_foot);
         Grid.SetRow(_body, 1); Grid.SetRow(_info, 1); Grid.SetRow(_bottom, 2);
@@ -223,6 +224,17 @@ public sealed partial class ViewerView : UserControl
     // Le misure della foto sono in pixel, quelle della finestra in unità ridimensionate da Windows.
     private ZoomMath Math => new(_pixelWidth / PixelScale, _pixelHeight / PixelScale, _stage.ActualWidth, _stage.ActualHeight);
     private double PixelScale => XamlRoot?.RasterizationScale ?? 1;
+
+    /// <summary>Windows legge le foto HEIC solo con due estensioni, che spesso mancano. LUMEN non può installarle: apre la loro pagina.</summary>
+    private static StackPanel Codecs()
+    {
+        var panel = new StackPanel { Spacing = 8, MaxWidth = 420, Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        panel.Children.Add(new TextBlock { Text = Texts.Get("HeicTitle"), Style = Styled("DayText"), TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text = Texts.Get("HeicBody"), Style = Styled("QuietText"), TextWrapping = TextWrapping.Wrap });
+        foreach (var (text, product) in new[] { ("HeifExtension", "9PMMSR1CGPWG"), ("HevcExtension", "9NMZLZ57R3T7") })
+            panel.Children.Add(new HyperlinkButton { Content = Texts.Get(text), NavigateUri = new Uri("ms-windows-store://pdp/?ProductId=" + product), Padding = new Thickness(0, 4, 0, 4) });
+        return panel;
+    }
 
     public void Open(IReadOnlyList<PhotoItem> photos, int index, ThumbnailStore thumbnails, Func<PhotoItem, string> pathOf)
     {
@@ -312,6 +324,7 @@ public sealed partial class ViewerView : UserControl
         var photo = Photo!;
         Describe();
         _message.Text = "";
+        _codecs.Visibility = Visibility.Collapsed;
         _image.Source = null;
         _detail = Detail.Thumbnail;
         (_pixelWidth, _pixelHeight) = (photo.Width, photo.Height);
@@ -359,6 +372,7 @@ public sealed partial class ViewerView : UserControl
         _loading = new CancellationTokenSource();
         var ct = _loading.Token;
         var photo = Photo!;
+        var shown = Measures.Start("apertura");
         try
         {
             var screen = Ready(photo);
@@ -371,13 +385,16 @@ public sealed partial class ViewerView : UserControl
             _ring.IsActive = false;
             if (bitmap is null)
             {
-                _message.Text = Texts.Get(Directory.Exists(Path.GetPathRoot(_pathOf(photo))) ? "PhotoUnreadable" : "FolderOffline");
+                var heic = Texts.PhotoFormat(photo.RelativePath) == "HEIC" && File.Exists(_pathOf(photo));
+                _codecs.Visibility = heic ? Visibility.Visible : Visibility.Collapsed;
+                _message.Text = heic ? "" : Texts.Get(Directory.Exists(Path.GetPathRoot(_pathOf(photo))) ? "PhotoUnreadable" : "FolderOffline");
                 return;
             }
             Sized(bitmap);
             _image.Source = bitmap;
             _detail = Detail.Screen;
             Apply(_state);
+            shown();
 
             var near = new[] { _index + 1, _index - 1 }.Where(i => i >= 0 && i < _photos.Count).Select(i => _photos[i]).Where(p => !p.IsCloudOnly).ToList();
             foreach (var id in _ready.Keys.Where(id => id != photo.Id && near.All(p => p.Id != id)).ToList()) _ready.Remove(id);

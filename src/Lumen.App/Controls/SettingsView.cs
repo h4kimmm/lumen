@@ -53,6 +53,7 @@ public sealed partial class SettingsView : UserControl
 
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "";
         Section("About", new TextBlock { Text = Texts.Format("Version", version), Style = Styled("BodyText"), IsTextSelectionEnabled = true }, Text("AboutBody"),
+            Licenses(),
             new HyperlinkButton { Content = Texts.Get("SourceCode"), NavigateUri = new Uri("https://github.com/h4kimmm/lumen"), Padding = new Thickness(0, 4, 0, 4) });
     }
 
@@ -61,6 +62,13 @@ public sealed partial class SettingsView : UserControl
         (_settings, _photos) = (settings, analysis);
         ShowAnalysis();
         _theme.SelectedIndex = Array.IndexOf(Themes, settings.Theme);
+    }
+
+    private static HyperlinkButton Licenses()
+    {
+        var button = new HyperlinkButton { Content = Texts.Get("Licenses"), Padding = new Thickness(0, 4, 0, 4) };
+        button.Click += (_, _) => Explorer.Open(Path.Combine(AppContext.BaseDirectory, "Licenze"));
+        return button;
     }
 
     /// <summary>Aggiorna il conteggio mentre le foto vengono analizzate.</summary>

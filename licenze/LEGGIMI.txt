@@ -1,0 +1,38 @@
+LUMEN è costruito anche con questi componenti. Qui accanto ci sono i testi delle loro licenze.
+
+SigLIP 2 (Google), modello base-patch16-224, file ONNX di onnx-community
+  Licenza Apache 2.0: Apache-2.0.txt
+  https://huggingface.co/google/siglip2-base-patch16-224
+  Modificato per LUMEN: la tabella del vocabolario è separata dal modello del testo e ridotta a 8 bit.
+
+.NET, Microsoft.Data.Sqlite, System.Numerics.Tensors, Microsoft.ML.Tokenizers (Microsoft)
+  Licenza MIT: dotnet.txt, dotnet-terze-parti.txt, tokenizers.txt, tokenizers-terze-parti.txt
+
+Windows App SDK, WinUI e Windows ML (Microsoft)
+  windows-app-sdk.txt, winui-terze-parti.txt, windows-ml.txt, windows-ml-terze-parti.txt
+
+ONNX Runtime (Microsoft)
+  Licenza MIT: onnxruntime.txt, onnxruntime-terze-parti.txt
+
+SkiaSharp (Microsoft, Xamarin) e Skia (Google)
+  Licenza MIT: skiasharp.txt, skiasharp-terze-parti.txt
+
+MetadataExtractor (Drew Noakes e altri, 2002-2026)
+  Licenza Apache 2.0: Apache-2.0.txt
+  https://github.com/drewnoakes/metadata-extractor-dotnet
+
+XmpCore (Drew Noakes, dal toolkit XMP di Adobe)
+  Licenza BSD a 3 clausole: xmp.txt
+  https://github.com/drewnoakes/xmp-core-dotnet
+
+SQLitePCLRaw (SourceGear)
+  Licenza Apache 2.0: Apache-2.0.txt
+  https://github.com/ericsink/SQLitePCL.raw
+
+SQLite
+  Di pubblico dominio: https://www.sqlite.org/copyright.html
+
+Protocol Buffers (Google)
+  Licenza BSD a 3 clausole: protobuf.txt
+
+L'installer è fatto con Inno Setup, di Jordan Russell e Martijn Laan: https://jrsoftware.org

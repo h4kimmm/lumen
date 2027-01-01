@@ -66,6 +66,7 @@ public sealed partial class MainWindow : Window
 
         Gallery.LayoutChanged += () => Timeline.SetMonths(TimelineScale.Build(Gallery.Layout), Gallery.Offset);
         Gallery.Scrolled += Timeline.SetOffset;
+        if (Measures.On) Gallery.Scrolled += _ => Measures.Scrolled();
         Gallery.FavoriteToggled += ToggleFavorites;
         Gallery.MenuRequested += ShowPhotoMenu;
         Gallery.DeleteRequested += photos => Run(() => DeletePhotosAsync(photos));
@@ -134,6 +135,7 @@ public sealed partial class MainWindow : Window
             {
                 _refreshAgain = false;
                 var (destination, search) = (_destination, _search);
+                var shown = search.Length > 0 ? Measures.Start("ricerca") : null;
                 var data = await _library.LoadSidebarAsync();
                 _folders = data.Roots.ToDictionary(f => f.Id, f => f.Path);
                 Sidebar.Show(data, _library.Thumbnails);
@@ -153,6 +155,7 @@ public sealed partial class MainWindow : Window
                 // La foto di partenza può essere stata eliminata.
                 if (destination.Place == Place.Alike && search.Length == 0 && also.Count == 0 && photos is not null && photos.Photos.All(p => p.Id != destination.Id)) { Go(new(Place.Photos)); continue; }
                 Show(photos, data);
+                shown?.Invoke();
             } while (_refreshAgain);
         }
         catch (Exception e) { Log.Write(e); }
@@ -222,6 +225,7 @@ public sealed partial class MainWindow : Window
         {
             Empty.Visibility = Visibility.Collapsed;
             GalleryArea.Visibility = Visibility.Visible;
+            Measures.Started();
             if (_focusGallery) Gallery.Focus(FocusState.Programmatic);
         }
         else if (data.Roots.Count == 0) ShowEmpty(Texts.Get("EmptyTitle"), Texts.Get("EmptyBody"), canAdd: true);

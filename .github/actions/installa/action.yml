@@ -1,0 +1,14 @@
+name: Installa LUMEN
+description: Scarica l'installer appena creato e installa LUMEN come farebbe chi lo usa
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v5
+      with:
+        name: installer
+        path: installer
+    - shell: pwsh
+      run: |
+        $i = Start-Process (Get-Item installer\LUMEN-*.exe) '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait
+        if ($i.ExitCode) { throw "installer: codice $($i.ExitCode)" }
+        "LUMEN_EXE=$env:LOCALAPPDATA\Programs\Lumen\Lumen.exe" >> $env:GITHUB_ENV

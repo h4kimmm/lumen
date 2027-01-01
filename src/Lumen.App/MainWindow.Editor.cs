@@ -148,6 +148,9 @@ public sealed partial class MainWindow
 
     private async Task ExportAsync(IReadOnlyList<PhotoItem> photos)
     {
+        // Una alla volta si scaricano da sole, all'apertura; tante insieme possono occupare molto spazio.
+        var cloud = photos.Count(p => p.IsCloudOnly);
+        if (cloud > 1 && !await ConfirmAsync(Texts.Format("DownloadTitle", Texts.Number(cloud)), Texts.Get("DownloadBody"), Texts.Get("Download"))) return;
         var items = photos.Select(p => new ExportItem(PathOf(p), Path.GetFileNameWithoutExtension(p.RelativePath), p.Edit, p.Rotation, p.TakenAt, _library!.Data.Details(p.Id))).ToList();
         await new ExportDialog(Root.XamlRoot, _settings, items, async () =>
             (await new FolderPicker(AppWindow.Id) { SuggestedStartLocation = PickerLocationId.PicturesLibrary }.PickSingleFolderAsync())?.Path).ShowAsync();

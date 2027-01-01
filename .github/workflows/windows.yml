@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: ${{ github.ref }}
   cancel-in-progress: true
@@ -41,9 +42,9 @@ jobs:
         run: |
           Get-ChildItem artifacts/app -Filter *.pri | Format-Table Name, Length
           if (-not (Test-Path artifacts/app/Lumen.pri) -and -not (Test-Path artifacts/app/resources.pri)) { throw 'Manca Lumen.pri' }
-      - name: Prova di avvio
+      - name: Licenze dei componenti
         shell: pwsh
-        run: ./build/prova-avvio.ps1 -Exe (Resolve-Path artifacts/app/Lumen.exe) -Out artifacts/schermate
+        run: ./build/licenze.ps1 -Out artifacts/app/Licenze
       - name: Installer
         shell: pwsh
         run: |
@@ -51,13 +52,74 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
           & $iscc build\lumen.iss; if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: schermate
-          path: artifacts/schermate
-          if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
         with:
           name: installer
           path: artifacts/LUMEN-*.exe
           compression-level: 0
+  # Da qui in poi si usa LUMEN installato dal file che riceve chi lo scarica.
+  prova:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows 11 (stesso nucleo) e il più vicino a Windows 10 tra quelli disponibili.
+        os: [windows-2025, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/installa
+      - shell: pwsh
+        run: ./build/prova-avvio.ps1 -Exe $env:LUMEN_EXE -Out artifacts/schermate
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: schermate-${{ matrix.os }}
+          path: artifacts/schermate
+          if-no-files-found: ignore
+  installazione:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: installer
+          path: nuovo
+      - shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # LUMEN 0.4.0, finché GitHub la conserva. Senza, si prova solo la prima installazione.
+          gh run download 52807646888 --repo $env:GITHUB_REPOSITORY --name installer --dir vecchio
+          $vecchio = Get-Item vecchio\LUMEN-*.exe -ErrorAction SilentlyContinue; "Versione precedente: $vecchio"; $global:LASTEXITCODE = 0
+          ./build/installazione.ps1 -Nuovo (Get-Item nuovo\LUMEN-*.exe) -Vecchio "$vecchio" -Out artifacts/schermate
+  accessibilita:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: ./.github/actions/installa
+      - shell: pwsh
+        run: ./build/accessibilita.ps1 -Exe $env:LUMEN_EXE -Out artifacts/schermate
+  prestazioni:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: ./.github/actions/installa
+      - shell: pwsh
+        run: ./build/prestazioni.ps1 -Exe $env:LUMEN_EXE -Out artifacts/schermate

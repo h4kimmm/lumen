@@ -54,7 +54,12 @@ public sealed partial class LibraryDatabase
             And("p.id IN (SELECT photo_id FROM photo_tags JOIN tags t ON t.id=tag_id WHERE t.category_id=$category)", ("$category", category));
         if (filter.Search is { } search)
         {
-            for (var i = 0; i < search.Words.Count; i++) And(Mentions($"$word{i}"), ($"$word{i}", search.Words[i]));
+            for (var i = 0; i < search.Words.Count; i++)
+            {
+                // Un album intelligente non ha un elenco di foto: se il suo nome corrisponde valgono le sue regole.
+                var smartly = Smart(search.Words[i]).Select((r, k) => r.Condition($"$smart{i}_{k}_")).ToList();
+                And($"({string.Join(" OR ", smartly.Select(s => $"({s.Sql})").Prepend(Mentions($"$word{i}")))})", [($"$word{i}", search.Words[i]), .. smartly.SelectMany(s => s.Args)]);
+            }
             if (search.Date is { } date) DateCondition(date, And);
         }
 
@@ -87,6 +92,12 @@ public sealed partial class LibraryDatabase
     }
 
     private static readonly StringComparer NameOrder = StringComparer.Create(CultureInfo.GetCultureInfo("it-IT"), CompareOptions.NumericOrdering | CompareOptions.IgnoreCase);
+
+    private List<AlbumRules> Smart(string word)
+    {
+        lock (_gate)
+            return [.. Query("SELECT rules FROM albums WHERE rules IS NOT NULL AND holds(name, $w)", r => AlbumRules.FromJson(r.GetString(0)), ("$w", word)).OfType<AlbumRules>()];
+    }
 
     private static string Mentions(string word) => $"""
         (holds(f.path, {word}) OR holds(p.description, {word}) OR holds(p.author, {word}) OR holds(f.camera_make, {word}) OR holds(f.camera_model, {word})
