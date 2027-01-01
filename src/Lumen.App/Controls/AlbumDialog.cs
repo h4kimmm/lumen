@@ -178,7 +178,7 @@ public sealed class AlbumDialog
             [RuleKind.Folder] = folders,
             [RuleKind.Shape] = new Choice[] { new(Texts.Get("Landscape"), "landscape"), new(Texts.Get("Portrait"), "portrait"), new(Texts.Get("Square"), "square") },
             [RuleKind.Color] = colors ? Enum.GetNames<Lumen.Core.Vision.NamedColor>().Select(c => new Choice(Texts.Get("Color" + c), c)).ToList() : new List<Choice>(),
-            [RuleKind.Format] = new Choice[] { new("JPEG", "jpeg"), new("PNG", "png"), new("WebP", "webp"), new("HEIC", "heic") },
+            [RuleKind.Format] = new Choice[] { new("JPEG", "jpeg"), new("PNG", "png"), new("WebP", "webp"), new("HEIC", "heic"), new("RAW", "raw") },
         };
 
         void Add(FolderNode node, string parent)

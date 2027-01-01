@@ -8,7 +8,16 @@ public static class DetailsReader
 {
     /// <summary>I dati dell'originale che seguono la foto esportata.</summary>
     /// <param name="takenAt">La data che LUMEN mostra.</param>
-    public static PhotoDetails Read(Stream stream, DateTime? takenAt)
+    public static PhotoDetails Read(Stream stream, DateTime? takenAt, bool isRaw = false)
+    {
+        var details = Read(stream, takenAt);
+        if (!isRaw) return details;
+        var raw = RawPhoto.ShotIn(stream);
+        var shot = new ShotDetails(null, details.Lens, details.FocalLength, details.Aperture, details.Exposure, details.Iso).Or(raw);
+        return details with { Model = details.Model ?? raw?.Camera, Lens = shot.Lens, FocalLength = shot.FocalLength, Aperture = shot.Aperture, Exposure = shot.Exposure, Iso = shot.Iso };
+    }
+
+    private static PhotoDetails Read(Stream stream, DateTime? takenAt)
     {
         IReadOnlyList<MetadataExtractor.Directory> directories;
         try { directories = ImageMetadataReader.ReadMetadata(stream); }

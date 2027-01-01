@@ -45,5 +45,14 @@ public static class PhotoFormats
     private static readonly HashSet<string> Extensions =
         new(StringComparer.OrdinalIgnoreCase) { ".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif" };
 
-    public static bool IsSupported(string fileName) => Extensions.Contains(Path.GetExtension(fileName));
+    /// <summary>I RAW delle fotocamere: li legge LibRaw, non Windows.</summary>
+    public static readonly IReadOnlyList<string> Raw =
+    [
+        ".dng", ".cr2", ".cr3", ".crw", ".nef", ".nrw", ".arw", ".sr2", ".srf", ".raf", ".orf", ".rw2", ".rwl", ".pef", ".srw",
+        ".x3f", ".3fr", ".fff", ".iiq", ".erf", ".mrw", ".kdc", ".dcr", ".mef", ".mos",
+    ];
+    private static readonly HashSet<string> RawExtensions = new(Raw, StringComparer.OrdinalIgnoreCase);
+
+    public static bool IsRaw(string fileName) => RawExtensions.Contains(Path.GetExtension(fileName));
+    public static bool IsSupported(string fileName) => Extensions.Contains(Path.GetExtension(fileName)) || IsRaw(fileName);
 }

@@ -12,7 +12,7 @@
   <data name="EmptyTitle"><value>Scegli dove sono le tue foto</value></data>
   <data name="EmptyBody"><value>LUMEN le mostra tutte insieme e le lascia dove sono. Puoi aggiungere altre cartelle in seguito.</value></data>
   <data name="NoPhotosTitle"><value>Nessuna foto qui</value></data>
-  <data name="NoPhotosBody"><value>Questa cartella non contiene file JPEG, PNG, WebP o HEIC.</value></data>
+  <data name="NoPhotosBody"><value>Questa cartella non contiene file JPEG, PNG, WebP, HEIC o RAW.</value></data>
   <data name="NoFavoritesTitle"><value>Ancora nessun preferito</value></data>
   <data name="NoFavoritesBody"><value>Seleziona una foto e premi F, o fai clic sul cuore, per aggiungerla qui.</value></data>
   <data name="Scanning"><value>Lettura delle foto</value></data>
@@ -236,7 +236,7 @@
   <data name="NoSources"><value>Non trovo schede o telefoni. Collega il telefono, sbloccalo e consenti l'accesso alle foto, oppure scegli una cartella da "Cambia origine".</value></data>
   <data name="ReadingSource"><value>Cerco le foto</value></data>
   <data name="ReadingCount"><value>Cerco le foto: {0} finora</value></data>
-  <data name="SourceEmpty"><value>Qui non ci sono foto JPEG, PNG, WebP o HEIC.</value></data>
+  <data name="SourceEmpty"><value>Qui non ci sono foto JPEG, PNG, WebP, HEIC o RAW.</value></data>
   <data name="SourceUnreadable"><value>Non riesco a leggere le foto. Controlla che sia collegato e sbloccato, poi sceglilo di nuovo da "Cambia origine".</value></data>
   <data name="ImportSummary"><value>{0} selezionate su {1}, {2} già in LUMEN</value></data>
   <data name="SelectAll"><value>Seleziona tutte</value></data>
@@ -353,8 +353,8 @@
   <data name="DescriptionLabel"><value>Descrizione</value></data>
   <data name="AuthorLabel"><value>Autore</value></data>
   <data name="Removed"><value>tolto dal file</value></data>
-  <data name="CannotWriteTitle"><value>LUMEN non scrive nei file HEIC</value></data>
-  <data name="CannotWriteBody"><value>In questo formato i dati sono intrecciati alla foto e non c'è un modo abbastanza sicuro di cambiarli. Restano in LUMEN e seguono la foto quando la esporti.</value></data>
+  <data name="CannotWriteTitle"><value>LUMEN non scrive nei file HEIC e RAW</value></data>
+  <data name="CannotWriteBody"><value>In questi formati i dati sono intrecciati alla foto e non c'è un modo abbastanza sicuro di cambiarli. Restano in LUMEN e seguono la foto quando la esporti.</value></data>
   <data name="NothingToWriteTitle"><value>Non c'è nulla da scrivere</value></data>
   <data name="NothingToWriteBody"><value>Questa foto non ha tag né dati cambiati in LUMEN.</value></data>
   <data name="WriteTitle"><value>Scrivere questi dati in "{0}"?</value></data>

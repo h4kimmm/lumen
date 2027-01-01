@@ -21,6 +21,12 @@ MetadataExtractor (Drew Noakes e altri, 2002-2026)
   Licenza Apache 2.0: Apache-2.0.txt
   https://github.com/drewnoakes/metadata-extractor-dotnet
 
+LibRaw 0.22.3 (LibRaw LLC), per leggere le foto RAW: è il file lumen-raw.dll
+  Licenza LGPL 2.1: libraw-LGPL-2.1.txt, libraw-terze-parti.txt
+  Sorgenti: https://github.com/LibRaw/LibRaw/tree/0.22.3 senza modifiche, più il ponte in
+  https://github.com/h4kimmm/lumen/tree/main/native/lumen-raw. Chi vuole può ricostruire il file con
+  build/prepara-raw.ps1 e sostituirlo nella cartella di LUMEN.
+
 XmpCore (Drew Noakes, dal toolkit XMP di Adobe)
   Licenza BSD a 3 clausole: xmp.txt
   https://github.com/drewnoakes/xmp-core-dotnet

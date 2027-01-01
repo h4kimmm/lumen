@@ -1,13 +1,15 @@
 using System.Runtime.InteropServices.WindowsRuntime;
 using Lumen.Core.Data;
 using Lumen.Core.Editing;
+using Lumen.Core.Imaging;
 using Lumen.Core.Layout;
+using Lumen.Core.Scanning;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics.Imaging;
 
 namespace Lumen.App.Services;
 
-/// <summary>Legge i pixel di una foto con i decodificatori di Windows, compresi quelli HEIC quando le estensioni sono installate.</summary>
+/// <summary>Legge i pixel di una foto: i RAW con LibRaw, il resto con i decodificatori di Windows, compresi quelli HEIC quando le estensioni sono installate.</summary>
 public static class PhotoPixels
 {
     /// <param name="Width">Larghezza della foto intera, anche quando i pixel letti sono meno.</param>
@@ -18,6 +20,7 @@ public static class PhotoPixels
     public static async Task<Loaded> ReadAsync(string path, Func<int, int, double> scaleFor, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
+        if (PhotoFormats.IsRaw(path)) return await Task.Run(() => ReadRaw(path, scaleFor, ct), ct).ConfigureAwait(false);
         await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         // Mai passare "ct" a queste due chiamate: GetPixelDataAsync, se annullata mentre finisce, fa cadere tutto il programma
         // (accesso non valido in Windows.Graphics.dll). Si lasciano finire e si scarta il risultato.
@@ -38,6 +41,14 @@ public static class PhotoPixels
         var turned = decoder.OrientedPixelWidth != decoder.PixelWidth;
         var (width, height) = turned ? (transform.ScaledHeight, transform.ScaledWidth) : (transform.ScaledWidth, transform.ScaledHeight);
         return new(new Pixels(data.DetachPixelData(), (int)width, (int)height), fullWidth, fullHeight);
+    }
+
+    private static Loaded ReadRaw(string path, Func<int, int, double> scaleFor, CancellationToken ct)
+    {
+        using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var raw = RawPhoto.Open(input) ?? throw new InvalidDataException("Questo RAW non si riconosce.");
+        var (pixels, width, height) = raw.Read(scaleFor, ct);
+        return new(pixels, width, height);
     }
 
     /// <summary>Prepara i pixel per lo schermo, che vuole i colori già moltiplicati per la trasparenza. Da chiamare fuori dal thread della finestra.</summary>
@@ -71,8 +82,11 @@ public static class PhotoPixels
         const int unreadable = unchecked((int)0x88982F50);
         try
         {
-            if (photo.Edit is { } edit)
+            if (photo.Edit is not null || PhotoFormats.IsRaw(path))
             {
+                var edit = photo.Edit ?? PhotoEdit.None;
+                // Di una foto fuori dalla libreria non si conoscono le misure: le dà la foto intera.
+                whole |= photo.Width <= 0;
                 var room = photo.Rotation % 180 == 0 ? (Width: viewWidth, Height: viewHeight) : (Width: viewHeight, Height: viewWidth);
                 return Show(await Task.Run(async () =>
                 {
@@ -108,7 +122,7 @@ public static class PhotoPixels
         catch (Exception e)
         {
             // Un file illeggibile riguarda solo questa foto: la finestra lo dice e resta usabile.
-            if (e is not (IOException or UnauthorizedAccessException) && e.HResult != unreadable) Log.Write(e);
+            if (e is not (IOException or UnauthorizedAccessException or InvalidDataException) && e.HResult != unreadable) Log.Write(e);
             return null;
         }
     }

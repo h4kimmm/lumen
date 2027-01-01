@@ -9,7 +9,17 @@ public sealed record ShotDetails(string? Camera, string? Lens, double? FocalLeng
 {
     public bool IsEmpty => this == new ShotDetails(null, null, null, null, null, null);
 
-    public static ShotDetails Read(Stream stream)
+    public static ShotDetails Read(Stream stream, bool isRaw = false)
+    {
+        var shot = Read(stream);
+        return isRaw ? shot.Or(RawPhoto.ShotIn(stream)) : shot;
+    }
+
+    /// <summary>Ciò che manca qui, preso dall'altro.</summary>
+    internal ShotDetails Or(ShotDetails? other) => other is null ? this
+        : new(Camera ?? other.Camera, Lens ?? other.Lens, FocalLength ?? other.FocalLength, Aperture ?? other.Aperture, Exposure ?? other.Exposure, Iso ?? other.Iso);
+
+    private static ShotDetails Read(Stream stream)
     {
         var empty = new ShotDetails(null, null, null, null, null, null);
         IReadOnlyList<MetadataExtractor.Directory> directories;
@@ -39,6 +49,6 @@ public sealed record ShotDetails(string? Camera, string? Lens, double? FocalLeng
     }
 
     /// <summary>Molte fotocamere ripetono la marca nel modello: "Canon" e "Canon EOS R6".</summary>
-    private static string? Name(string? make, string? model) =>
+    internal static string? Name(string? make, string? model) =>
         model is null ? make : make is null || model.StartsWith(make.Split(' ')[0], StringComparison.OrdinalIgnoreCase) ? model : $"{make} {model}";
 }

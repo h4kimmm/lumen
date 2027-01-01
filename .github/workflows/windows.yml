@@ -18,9 +18,13 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - uses: ./.github/actions/modello
+      - uses: ./.github/actions/raw
+        with:
+          foto: true
       - run: dotnet test Lumen.Tests.slnx -c Release
         env:
           LUMEN_MODELLO: ${{ github.workspace }}\modello
+          LUMEN_FOTO_RAW: ${{ github.workspace }}\raw\foto
   build:
     runs-on: windows-latest
     timeout-minutes: 30
@@ -29,6 +33,7 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
+      - uses: ./.github/actions/raw
       - run: dotnet publish src/Lumen.App -c Release -r win-x64 -p:Platform=x64 -o artifacts/app
       - uses: ./.github/actions/modello
       - name: Ricerca per contenuto
@@ -37,6 +42,7 @@ jobs:
           Copy-Item modello artifacts/app/Modello -Recurse
           Get-ChildItem artifacts/app -Filter *onnx* | Format-Table Name, Length
           if (-not (Test-Path artifacts/app/onnxruntime.dll)) { throw 'Manca onnxruntime.dll' }
+          if (-not (Test-Path artifacts/app/lumen-raw.dll)) { throw 'Manca lumen-raw.dll' }
       - name: Stili e testi presenti
         shell: pwsh
         run: |
@@ -111,6 +117,18 @@ jobs:
       - uses: ./.github/actions/installa
       - shell: pwsh
         run: ./build/accessibilita.ps1 -Exe $env:LUMEN_EXE -Out artifacts/schermate
+  raw:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/raw
+        with:
+          foto: true
+      - uses: ./.github/actions/installa
+      - shell: pwsh
+        run: ./build/prova-raw.ps1 -Exe $env:LUMEN_EXE -Foto raw\foto -Out artifacts/schermate
   prestazioni:
     needs: build
     runs-on: windows-latest

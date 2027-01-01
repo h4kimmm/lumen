@@ -1,4 +1,5 @@
 using System.Globalization;
+using Lumen.Core.Scanning;
 using Microsoft.Windows.ApplicationModel.Resources;
 
 namespace Lumen.App.Services;
@@ -32,7 +33,7 @@ public static class Texts
         "JPG" or "JPEG" => "JPEG",
         "WEBP" => "WebP",
         "HEIF" or "HEIC" => "HEIC",
-        var other => other,
+        var other => PhotoFormats.IsRaw(path) ? "RAW " + other : other,
     };
     public static string Number(int value) => value.ToString("N0", Italian);
     public static string Photos(int count) => count == 1 ? Get("PhotoCountOne") : Format("PhotoCountMany", Number(count));

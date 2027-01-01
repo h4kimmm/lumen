@@ -140,7 +140,7 @@ public sealed class LibraryScanner(IFileSource files, int batchSize = 64)
             using var stream = files.OpenRead(item.FullPath);
             var fingerprint = Fingerprint.Compute(stream);
             stream.Position = 0;
-            return Describe(item, fingerprint, MetadataReader.Read(stream, FileDate(item)));
+            return Describe(item, fingerprint, MetadataReader.Read(stream, FileDate(item), PhotoFormats.IsRaw(item.Entry.Name)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

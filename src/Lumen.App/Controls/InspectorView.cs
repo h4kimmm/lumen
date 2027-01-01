@@ -2,6 +2,7 @@ using Lumen.App.Services;
 using Lumen.Core.Data;
 using Lumen.Core.Exporting;
 using Lumen.Core.Imaging;
+using Lumen.Core.Scanning;
 using Lumen.Core.Thumbnails;
 using Lumen.Core.Writing;
 using Microsoft.UI.Xaml;
@@ -121,7 +122,7 @@ public sealed partial class InspectorView : UserControl
             var (details, inFile) = photo.IsCloudOnly || size is null ? (null, new PhotoDetails(photo.TakenAt)) : await Task.Run(() =>
             {
                 using var file = File.OpenRead(path);
-                var shotDetails = ShotDetails.Read(file);
+                var shotDetails = ShotDetails.Read(file, PhotoFormats.IsRaw(path));
                 file.Position = 0;
                 return (shotDetails, DetailsReader.Read(file, photo.TakenAt));
             }, ct);

@@ -1,5 +1,6 @@
 using Lumen.Core.Editing;
 using Lumen.Core.Exporting;
+using Lumen.Core.Scanning;
 
 namespace Lumen.App.Services;
 
@@ -30,7 +31,7 @@ public static class PhotoExport
                 if (options.Details)
                 {
                     using var original = new FileStream(item.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                    details = DetailsReader.Read(original, item.TakenAt).With(item.Changed);
+                    details = DetailsReader.Read(original, item.TakenAt, PhotoFormats.IsRaw(item.Path)).With(item.Changed);
                 }
                 var image = PhotoExporter.Encode(Renderer.Render(read.Pixels, item.Edit, item.Rotation, ct), options.Format, options.Quality, details);
                 ct.ThrowIfCancellationRequested();

@@ -1,6 +1,6 @@
 ; Installer per utente: non chiede diritti di amministratore.
 #ifndef Versione
-  #define Versione "0.6.0"
+  #define Versione "0.7.0"
 #endif
 [Setup]
 AppId={{7D2B6E0B-3C0B-4B0E-9C39-6E1B5C5B8A41}
@@ -60,5 +60,80 @@ Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: s
 Root: HKCU; Subkey: "Software\Classes\.heif\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".heif"; ValueData: ""
 Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".heif"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.dng\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".dng"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".dng"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.cr2\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".cr2"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".cr2"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.cr3\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".cr3"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".cr3"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.crw\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".crw"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".crw"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.nef\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".nef"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".nef"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.nrw\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".nrw"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".nrw"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.arw\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".arw"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".arw"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.sr2\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".sr2"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".sr2"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.srf\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".srf"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".srf"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.raf\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".raf"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".raf"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.orf\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".orf"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".orf"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.rw2\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".rw2"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".rw2"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.rwl\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".rwl"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".rwl"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.pef\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".pef"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pef"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.srw\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".srw"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".srw"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.x3f\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".x3f"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".x3f"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.3fr\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".3fr"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".3fr"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.fff\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".fff"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".fff"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.iiq\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".iiq"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".iiq"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.erf\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".erf"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".erf"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.mrw\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".mrw"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mrw"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.kdc\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".kdc"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".kdc"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.dcr\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".dcr"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".dcr"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.mef\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".mef"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mef"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\.mos\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".mos"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mos"; ValueData: "LUMEN.Foto"
 [Run]
 Filename: "{app}\Lumen.exe"; Description: "{cm:LaunchProgram,LUMEN}"; Flags: nowait postinstall skipifsilent

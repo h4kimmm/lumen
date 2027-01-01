@@ -1,6 +1,7 @@
 using Lumen.App.Services;
 using Lumen.Core.Data;
 using Lumen.Core.Editing;
+using Lumen.Core.Scanning;
 using Lumen.Core.Thumbnails;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -124,8 +125,10 @@ public sealed partial class PhotoCell : UserControl
         ShowHeart();
         SetSelected(selected);
         _image.Turn = photo.Rotation;
-        _copies.Visibility = photo.Copies > 1 ? Visibility.Visible : Visibility.Collapsed;
-        if (photo.Copies > 1) _copiesText.Text = Texts.Format("Copies", Texts.Number(photo.Copies));
+        // "RAW" distingue i due file di chi scatta in RAW e JPEG insieme, che nella griglia stanno vicini.
+        string?[] marks = { PhotoFormats.IsRaw(photo.RelativePath) ? "RAW" : null, photo.Copies > 1 ? Texts.Format("Copies", Texts.Number(photo.Copies)) : null };
+        _copiesText.Text = string.Join(", ", marks.Where(m => m is not null));
+        _copies.Visibility = _copiesText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetName(this, Describe(photo));
         if (AsRow)
         {
@@ -153,6 +156,7 @@ public sealed partial class PhotoCell : UserControl
     {
         var date = DateOnly.FromDateTime(photo.TakenAt);
         var text = $"{Path.GetFileName(photo.RelativePath)}, {Texts.Day(date)} {Texts.Month(date)}";
+        if (PhotoFormats.IsRaw(photo.RelativePath)) text += ", RAW";
         if (photo.Copies > 1) text += ", " + Texts.Format("Copies", Texts.Number(photo.Copies));
         return photo.IsFavorite ? Texts.Format("FavoritePhoto", text) : text;
     }

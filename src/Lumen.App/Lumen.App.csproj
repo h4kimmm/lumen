@@ -22,6 +22,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Content Include="Assets\lumen.ico" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Creata da build/prepara-raw.ps1. Senza, l'app si compila ma non apre i RAW. -->
+    <Content Include="..\..\raw\lumen-raw.dll" Link="lumen-raw.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\raw\lumen-raw.dll')" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />

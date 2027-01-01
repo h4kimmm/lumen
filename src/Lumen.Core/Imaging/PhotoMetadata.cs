@@ -16,7 +16,19 @@ public static class MetadataReader
     // La fotografia più antica conosciuta è del 1826: date precedenti sono errori della fotocamera.
     private static readonly DateTime Earliest = new(1826, 1, 1);
 
-    public static PhotoMetadata Read(Stream stream, DateTime fallbackDate)
+    /// <param name="isRaw">Per i RAW misure e ciò che manca arrivano da LibRaw: l'EXIF descrive spesso solo l'anteprima.</param>
+    public static PhotoMetadata Read(Stream stream, DateTime fallbackDate, bool isRaw = false)
+    {
+        var (found, date) = Read(stream);
+        var read = found with { TakenAt = date ?? fallbackDate };
+        if (!isRaw) return read;
+        stream.Position = 0;
+        using var raw = RawPhoto.Open(stream);
+        return raw is null ? read with { Width = 0, Height = 0 }
+            : new(date ?? raw.TakenAt ?? fallbackDate, raw.Width, raw.Height, read.CameraMake ?? raw.Make, read.CameraModel ?? raw.Model);
+    }
+
+    private static (PhotoMetadata Found, DateTime? TakenAt) Read(Stream stream)
     {
         IReadOnlyList<Directory> directories;
         try
@@ -26,13 +38,12 @@ public static class MetadataReader
         catch (Exception e) when (e is ImageProcessingException or MetadataException or IOException or ArgumentException
                                       or IndexOutOfRangeException or OverflowException or NotSupportedException)
         {
-            return new PhotoMetadata(fallbackDate, 0, 0);
+            return (new(default, 0, 0), null);
         }
 
         var main = directories.OfType<ExifIfd0Directory>().FirstOrDefault();
         var (width, height) = Size(directories, main);
-        return new PhotoMetadata(TakenAt(directories, main) ?? fallbackDate, width, height,
-            Clean(main?.GetString(ExifDirectoryBase.TagMake)), Clean(main?.GetString(ExifDirectoryBase.TagModel)));
+        return (new(default, width, height, Clean(main?.GetString(ExifDirectoryBase.TagMake)), Clean(main?.GetString(ExifDirectoryBase.TagModel))), TakenAt(directories, main));
     }
 
     private static DateTime? TakenAt(IReadOnlyList<Directory> directories, ExifIfd0Directory? main)

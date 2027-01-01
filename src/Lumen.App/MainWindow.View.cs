@@ -64,7 +64,7 @@ public sealed partial class MainWindow
         favorite.Click += (_, _) => Choose(RuleKind.Favorite, favorite.IsChecked ? "" : null);
         menu.Items.Add(favorite);
         AddGroup(RuleKind.Shape, new[] { (Texts.Get("Landscape"), "landscape"), (Texts.Get("Portrait"), "portrait"), (Texts.Get("Square"), "square") });
-        AddGroup(RuleKind.Format, new[] { ("JPEG", "jpeg"), ("PNG", "png"), ("WebP", "webp"), ("HEIC", "heic") });
+        AddGroup(RuleKind.Format, new[] { ("JPEG", "jpeg"), ("PNG", "png"), ("WebP", "webp"), ("HEIC", "heic"), ("RAW", "raw") });
         AddGroup(RuleKind.Tag, _library.Data.Tags().Select(t => (t.Name, t.Id.ToString(System.Globalization.CultureInfo.InvariantCulture))).ToArray());
         if (_library.Analysis.IsAvailable) AddGroup(RuleKind.Color, Enum.GetNames<NamedColor>().Select(c => (Texts.Get("Color" + c), c)).ToArray());
         menu.Items.Add(new MenuFlyoutSeparator());

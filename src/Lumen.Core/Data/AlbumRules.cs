@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Lumen.Core.Scanning;
 using Lumen.Core.Vision;
 
 namespace Lumen.Core.Data;
@@ -10,7 +11,7 @@ public enum RuleKind { Tag, Date, Shape, Folder, Favorite, Format, Color }
 
 /// <param name="Value">
 /// Tag: il suo numero. Date: "2026", "2026-08" o "2026-08-22". Shape: "landscape", "portrait" o "square".
-/// Folder: numero della cartella e sottocartella separati da "|". Format: "jpeg", "png", "webp" o "heic". Favorite: vuoto. Color: un nome di <see cref="Vision.NamedColor"/>.
+/// Folder: numero della cartella e sottocartella separati da "|". Format: "jpeg", "png", "webp", "heic" o "raw". Favorite: vuoto. Color: un nome di <see cref="Vision.NamedColor"/>.
 /// </param>
 public sealed record AlbumRule(RuleKind Kind, string Value);
 
@@ -54,8 +55,8 @@ public sealed record AlbumRules(bool All, IReadOnlyList<AlbumRule> Rules)
                     _ => "0",
                 };
             case RuleKind.Format:
-                string[] extensions = rule.Value switch { "jpeg" => [".jpg", ".jpeg"], "png" => [".png"], "webp" => [".webp"], "heic" => [".heic", ".heif"], _ => [] };
-                return extensions.Length == 0 ? "0" : string.Join(" OR ", extensions.Select(e => $"f.path LIKE '%{e}'"));
+                IReadOnlyList<string> extensions = rule.Value switch { "jpeg" => [".jpg", ".jpeg"], "png" => [".png"], "webp" => [".webp"], "heic" => [".heic", ".heif"], "raw" => PhotoFormats.Raw, _ => [] };
+                return extensions.Count == 0 ? "0" : string.Join(" OR ", extensions.Select(e => $"f.path LIKE '%{e}'"));
             case RuleKind.Folder when rule.Value.Split('|', 2) is [var id, var sub] && long.TryParse(id, CultureInfo.InvariantCulture, out var folder):
                 args.Add((name, folder));
                 if (sub.Length == 0) return $"f.folder_id={name}";
