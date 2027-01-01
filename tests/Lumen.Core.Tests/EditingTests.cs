@@ -3,6 +3,11 @@ using Lumen.Core.Editing;
 
 namespace Lumen.Core.Tests;
 
+/// <summary>Qui si misura anche il tempo: queste prove girano da sole, non accanto allo sviluppo dei RAW.</summary>
+[CollectionDefinition("Tempi", DisableParallelization = true)]
+public sealed class TimedTests;
+
+[Collection("Tempi")]
 public class EditingTests
 {
     private static Pixels Greys() => new([.. Enumerable.Range(0, 256).SelectMany(v => new[] { (byte)v, (byte)v, (byte)v, (byte)255 })], 256, 1);
