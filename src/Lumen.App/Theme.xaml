@@ -431,7 +431,7 @@
     </Style>
     <!-- Senza nome l'Assistente vocale direbbe solo il tipo di elemento. -->
     <Style TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource DefaultMenuFlyoutPresenterStyle}">
-        <Setter Property="AutomationProperties.Name" Value="Menu" />
+        <Setter Property="AutomationProperties.Name" Value="Comandi" />
     </Style>
     <Style x:Key="StickyMonth" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource CanvasBrush}" />
