@@ -68,6 +68,7 @@ public static class PhotoPixels
     /// <param name="whole">Falso per leggere la foto alla misura dello schermo, vero per averla tutta.</param>
     public static async Task<BitmapSource?> OpenAsync(string path, PhotoItem photo, double viewWidth, double viewHeight, bool whole = false)
     {
+        const int unreadable = unchecked((int)0x88982F50);
         try
         {
             if (photo.Edit is { } edit)
@@ -107,7 +108,7 @@ public static class PhotoPixels
         catch (Exception e)
         {
             // Un file illeggibile riguarda solo questa foto: la finestra lo dice e resta usabile.
-            if (e is not (IOException or UnauthorizedAccessException)) Log.Write(e);
+            if (e is not (IOException or UnauthorizedAccessException) && e.HResult != unreadable) Log.Write(e);
             return null;
         }
     }

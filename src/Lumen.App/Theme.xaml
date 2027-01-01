@@ -429,6 +429,10 @@
         <Setter Property="BorderBrush" Value="{ThemeResource SilverBrush}" />
         <Setter Property="BorderThickness" Value="1,0,0,0" />
     </Style>
+    <!-- Senza nome l'Assistente vocale direbbe solo il tipo di elemento. -->
+    <Style TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource DefaultMenuFlyoutPresenterStyle}">
+        <Setter Property="AutomationProperties.Name" Value="Menu" />
+    </Style>
     <Style x:Key="StickyMonth" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource CanvasBrush}" />
         <Setter Property="IsHitTestVisible" Value="False" />

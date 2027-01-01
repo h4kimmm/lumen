@@ -100,7 +100,7 @@ public sealed partial class ViewerView : UserControl
 
         var title = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
         title.Children.Add(_name);
-        title.Children.Add(_date);
+        if (!TextScale.IsLarge) title.Children.Add(_date);
         Grid.SetColumn(title, 1);
         var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         foreach (var tool in new[] { _edit, _compare, _alike, _heart, _rotate, _showInfo }) tools.Children.Add(tool);

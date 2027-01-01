@@ -40,7 +40,8 @@ public sealed partial class MainWindow
 
     private void LetClicksThrough()
     {
-        if (Root.XamlRoot is not { } root) return;
+        // Chiudendo la finestra con una foto aperta, l'ultimo avviso arriva quando la barra del titolo non c'è più.
+        if (_closed || Root.XamlRoot is not { } root) return;
         var scale = root.RasterizationScale;
         var elements = Editor.IsOpen ? Editor.TitleBarButtons : Compare.IsOpen ? Compare.TitleBarButtons : Viewer.IsOpen ? Viewer.TitleBarButtons : new FrameworkElement[] { SearchBox };
         InputNonClientPointerSource.GetForWindowId(AppWindow.Id).SetRegionRects(NonClientRegionKind.Passthrough, elements.Where(e => e.ActualWidth > 0).Select(e =>
@@ -60,6 +61,6 @@ public sealed partial class MainWindow
         _search = text;
         Sidebar.SetActive(text.Length > 0 ? null : _destination);
         Gallery.ScrollTo(0);
-        Refresh();
+        Refresh(photosOnly: true);
     }
 }

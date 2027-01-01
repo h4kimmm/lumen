@@ -198,7 +198,6 @@ function Interagisci($p) {
   Passo 'confronta' { Tasti 'c'; Start-Sleep 2; $null = Trova $finestra 'Esci dal confronto (Esc)' }
   Passo 'confronta-vicino' { Punta 400 400; [Prova.Mouse]::mouse_event(0x800, 0, 0, 120 * 6, [IntPtr]::Zero); Start-Sleep 1; Tasti '{RIGHT}'; Start-Sleep 1 }
   Passo 'fine-confronto' { Tasti '{ESC}'; $null = Trova $finestra 'Torna alle foto (Esc)'; Tasti '{ESC}'; $null = Trova $finestra 'Griglia delle foto' }
-  function Testo($nome, $testo) { (Trova $finestra $nome).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($testo); Start-Sleep -Milliseconds 500 }
   Passo 'dati' {
     (Trova $finestra 'Griglia delle foto').SetFocus(); Tasti '{HOME}'; Premi 'Mostra informazioni'; Premi 'Modifica dati'
     Testo 'Luogo (latitudine, longitudine)' 'Milano'; $null = Trova $finestra 'Non sembrano coordinate. Un esempio: 45.4642, 9.1900'

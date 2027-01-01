@@ -28,7 +28,7 @@ public sealed partial class GalleryView : UserControl
     private readonly Canvas _canvas = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
     // Copia dell'intestazione del mese, ferma in alto mentre le sue foto scorrono sotto.
     private readonly TextBlock _monthText = new() { Style = Styled("MonthText") };
-    private readonly Border _month = new() { Style = Styled("StickyMonth"), Height = JustifiedLayout.MonthHeight, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed };
+    private readonly Border _month = new() { Style = Styled("StickyMonth"), VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed };
     private readonly TranslateTransform _monthShift = new();
     private readonly Dictionary<int, PhotoCell> _cells = [];
     private readonly Dictionary<int, FrameworkElement> _headers = [];
@@ -68,6 +68,8 @@ public sealed partial class GalleryView : UserControl
         FocusVisualMargin = new Thickness(-6, 0, -6, 0);
         _scroll.Content = _canvas;
         _scroll.IsTabStop = false;
+        _month.Height = JustifiedLayout.MonthHeightAt(TextScale.Factor);
+        TextScale.Changed += () => DispatcherQueue.TryEnqueue(Rebuild);
         _month.Child = _monthText;
         _month.RenderTransform = _monthShift;
         var root = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
@@ -141,7 +143,7 @@ public sealed partial class GalleryView : UserControl
     {
         // Una foto selezionata e visibile resta dov'è, anche quando il pannello si apre e la griglia si stringe.
         if (IndexOf(_selection.Current) is >= 0 and var selected && RowOf(selected) is { } at
-            && at.Top + at.Height > _scroll.VerticalOffset + JustifiedLayout.MonthHeight && at.Top < _scroll.VerticalOffset + _scroll.ViewportHeight)
+            && at.Top + at.Height > _scroll.VerticalOffset + _month.Height && at.Top < _scroll.VerticalOffset + _scroll.ViewportHeight)
             return (_selection.Current!.Value, _scroll.VerticalOffset - at.Top);
         if (_scroll.VerticalOffset <= 0) return null;
         foreach (var block in _layout.Blocks.Take(_layout.Visible(_scroll.VerticalOffset, _scroll.VerticalOffset + _scroll.ViewportHeight)))
@@ -155,7 +157,8 @@ public sealed partial class GalleryView : UserControl
     {
         var width = Math.Floor(_scroll.ActualWidth);
         if (width <= 0) return;
-        _layout = _asList ? ListLayout.Build(_photos, width, _grouped) : JustifiedLayout.Build(_photos, width, RowHeights[_size], Gap, _grouped);
+        _layout = _asList ? ListLayout.Build(_photos, width, _grouped, TextScale.Factor) : JustifiedLayout.Build(_photos, width, RowHeights[_size], Gap, _grouped, TextScale.Factor);
+        _month.Height = JustifiedLayout.MonthHeightAt(TextScale.Factor);
         _canvas.Width = width;
         _canvas.Height = _layout.TotalHeight;
 
@@ -225,7 +228,7 @@ public sealed partial class GalleryView : UserControl
 
     private int FirstVisible()
     {
-        var top = _scroll.VerticalOffset + JustifiedLayout.MonthHeight;
+        var top = _scroll.VerticalOffset + _month.Height;
         foreach (var block in _layout.Blocks.Take(_layout.Visible(top, top + _scroll.ViewportHeight)))
             if (block.Kind == BlockKind.Row && block.Top >= top) return block.First;
         return 0;
@@ -323,7 +326,7 @@ public sealed partial class GalleryView : UserControl
         if (RowOf(index) is not { } row) return;
         // Sopra resta il mese fisso, e la riga deve mostrare anche la sua data.
         const double air = 16;
-        var above = !_grouped ? 0 : JustifiedLayout.MonthHeight + (_asList ? 0 : JustifiedLayout.DayHeight);
+        var above = !_grouped ? 0 : _month.Height + (_asList ? 0 : JustifiedLayout.DayHeightAt(TextScale.Factor));
         if (row.Top - above < _scroll.VerticalOffset) ScrollTo(row.Top - above);
         else if (row.Top + row.Height + air > _scroll.VerticalOffset + _scroll.ViewportHeight)
             ScrollTo(row.Top + row.Height + air - _scroll.ViewportHeight);

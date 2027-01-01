@@ -1,7 +1,7 @@
 # Strumenti comuni alle prove: muovono mouse e tastiera e leggono ciò che legge l'Assistente vocale.
 $ErrorActionPreference = 'Stop'; $dumps = Join-Path $env:RUNNER_TEMP 'dump'
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient, UIAutomationTypes, WindowsBase
-Add-Type -Name Mouse -Namespace Prova -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, System.IntPtr e); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h);'
+Add-Type -Name Mouse -Namespace Prova -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, System.IntPtr e); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h); [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();'
 function Scatta($nome) {
   $area = [Windows.Forms.Screen]::PrimaryScreen.Bounds
   $bmp = [Drawing.Bitmap]::new($area.Width, $area.Height); $g = [Drawing.Graphics]::FromImage($bmp)
@@ -53,6 +53,7 @@ function Rapporto {
 }
 function Premi($nome) { (Trova $finestra $nome).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 2 }
 function Scegli($nome) { (Trova $finestra $nome).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep 1 }
+function Testo($nome, $testo) { (Trova $finestra $nome).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($testo); Start-Sleep -Milliseconds 500 }
 function Finestra($p) { $p.Refresh(); $null = [Prova.Mouse]::SetForegroundWindow($p.MainWindowHandle); [Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle) }
 function C_e($nome) { $null -ne $finestra.FindFirst('Descendants', [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $nome)) }
 function Aspetta($secondi, [scriptblock]$quando) { $fine = (Get-Date).AddSeconds($secondi); while (-not (& $quando)) { if ((Get-Date) -gt $fine) { throw "non succede entro $secondi s: $quando" }; Start-Sleep -Milliseconds 300 } }

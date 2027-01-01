@@ -179,4 +179,18 @@ public class LayoutTests
         Assert.Equal(30, layout.Blocks.Sum(b => b.Count));
         Assert.Empty(TimelineScale.Build(layout));
     }
+
+    [Fact]
+    public void Larger_text_gets_taller_headings_and_wider_days()
+    {
+        var photos = new[] { Sample.Item(1, Sample.Day), Sample.Item(2, Sample.Day.AddDays(-1)) };
+        var layout = JustifiedLayout.Build(photos, 1104, 130, 4, textScale: 2);
+        Assert.Equal(JustifiedLayout.MonthHeightAt(2), layout.Blocks.First(b => b.Kind == BlockKind.Month).Height);
+        Assert.All(layout.Blocks.Where(b => b.Kind == BlockKind.Day), b =>
+        {
+            Assert.Equal(50, b.Height);
+            Assert.True(b.Width >= JustifiedLayout.MinDayWidth * 2);
+        });
+        Assert.Equal(80, ListLayout.Build(photos, 600, grouped: true, textScale: 2).Blocks[0].Height);
+    }
 }

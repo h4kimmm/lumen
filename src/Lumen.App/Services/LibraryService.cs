@@ -10,7 +10,10 @@ namespace Lumen.App.Services;
 /// <summary>Ciò che la barra laterale mostra, letto in una volta sola.</summary>
 public sealed record SidebarData(LibraryCounts Counts, IReadOnlyList<Album> Albums, IReadOnlyList<FolderNode> Folders,
     IReadOnlyList<LibraryFolder> Roots, IReadOnlySet<long> Offline,
-    IReadOnlyList<Tag> Tags, IReadOnlyList<Category> Categories);
+    IReadOnlyList<Tag> Tags, IReadOnlyList<Category> Categories)
+{
+    public static SidebarData Empty { get; } = new(new(0, 0, 0), new List<Album>(), new List<FolderNode>(), new List<LibraryFolder>(), new HashSet<long>(), new List<Tag>(), new List<Category>());
+}
 
 /// <summary>Tiene la libreria allineata al disco e avvisa l'interfaccia. Gli eventi arrivano sul thread della finestra.</summary>
 public sealed class LibraryService : IDisposable
@@ -50,6 +53,7 @@ public sealed class LibraryService : IDisposable
     public Task<PhotoList> FindAsync(PhotoFilter filter) => Task.Run(() => Analysis.Find(filter));
     /// <returns>Null se la foto non si può leggere.</returns>
     public Task<PhotoList?> AlikeAsync(long photo, PhotoFilter filter) => Task.Run(() => Analysis.Alike(photo, filter));
+    public Task<IReadOnlyList<LibraryFolder>> LoadRootsAsync() => Task.Run(_db.Folders);
     public Task<SidebarData> LoadSidebarAsync() => Task.Run(() =>
     {
         var roots = _db.Folders();

@@ -83,7 +83,7 @@ public sealed partial class EditorView : UserControl
 
         var title = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 14, 0) };
         title.Children.Add(new TextBlock { Text = Texts.Get("Edit"), Style = Styled("DayText"), FontSize = 14 });
-        title.Children.Add(_name);
+        if (!TextScale.IsLarge) title.Children.Add(_name);
         var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         foreach (var element in new UIElement[] { _undo, _redo, _original, _reset }) left.Children.Add(element);
         var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };

@@ -14,12 +14,13 @@ namespace Lumen.App.Controls;
 /// <summary>La linea del tempo: un tratto per mese, più lungo se contiene più foto. Si clicca o si trascina.</summary>
 public sealed partial class TimelineRail : UserControl
 {
-    private const double Edge = 54, LabelHeight = 24, MaxStep = 13;
+    private const double Edge = 54, MaxStep = 13;
 
     private readonly Canvas _canvas = new() { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), Width = Edge + 22 };
     private readonly List<(double Y, Border Mark)> _marks = [];
     private IReadOnlyList<TimelineMonth> _months = [];
     private int _current = -1;
+    private static double LabelHeight => 24 * TextScale.Factor;
 
     public event Action<double>? Navigate;
 
@@ -30,6 +31,7 @@ public sealed partial class TimelineRail : UserControl
         KeyDown += OnKeyDown;
         Content = _canvas;
         SizeChanged += (_, _) => Draw();
+        TextScale.Changed += () => DispatcherQueue.TryEnqueue(Draw);
         _canvas.PointerPressed += (_, e) => { _canvas.CapturePointer(e.Pointer); Go(e); };
         _canvas.PointerMoved += (_, e) => { if (e.Pointer.IsInContact) Go(e); else Hint(e); };
         _canvas.PointerReleased += (_, e) => _canvas.ReleasePointerCapture(e.Pointer);
@@ -120,6 +122,7 @@ public sealed partial class TimelineRail : UserControl
 
     private void Draw()
     {
+        var current = _current;
         _canvas.Children.Clear();
         _marks.Clear();
         _current = -1;
@@ -146,7 +149,7 @@ public sealed partial class TimelineRail : UserControl
                     label.Width = Edge;
                     label.TextAlignment = TextAlignment.Right;
                     // Senza spazio riservato l'etichetta sta a sinistra dei tratti.
-                    if (labelRoom == 0) label.Width = 26;
+                    if (labelRoom == 0) label.Width = 26 * TextScale.Factor;
                     Canvas.SetTop(label, y);
                     _canvas.Children.Add(label);
                     lastLabel = y;
@@ -159,6 +162,10 @@ public sealed partial class TimelineRail : UserControl
             Mark(i, false);
             y += step;
         }
+        // Ridisegnando per una nuova misura, il mese segnato resta quello.
+        if (current < 0 || current >= _marks.Count) return;
+        _current = current;
+        Mark(current, true);
     }
 
     private void Mark(int index, bool current)

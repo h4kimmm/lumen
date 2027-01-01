@@ -51,6 +51,10 @@ public sealed record GalleryLayout(IReadOnlyList<GalleryBlock> Blocks, double[] 
 public static class JustifiedLayout
 {
     public const double MonthHeight = 60, DayHeight = 32, BandGap = 26, DaySpacing = 24;
+    /// <summary>Altezza delle intestazioni con il testo ingrandito da Windows, che ingrandisce meno le scritte già grandi.</summary>
+    public static double MonthHeightAt(double textScale) => MonthHeight + 20 * (textScale - 1);
+    public static double DayHeightAt(double textScale) => DayHeight + 18 * (textScale - 1);
+
     // Sotto questa larghezza "Mercoledì 30, 12 foto" non si legge più.
     public const double MinDayWidth = 180;
     // Panorami e strisce estreme vengono ritagliati nell'anteprima, altrimenti renderebbero illeggibile la riga.
@@ -60,13 +64,13 @@ public static class JustifiedLayout
     private readonly record struct Day(DateOnly Date, int First, int Count, double Ratios);
 
     /// <param name="grouped">Falso quando l'ordine non è per data: le righe si susseguono senza intestazioni.</param>
-    public static GalleryLayout Build(IReadOnlyList<PhotoItem> photos, double width, double targetHeight, double gap, bool grouped = true)
+    public static GalleryLayout Build(IReadOnlyList<PhotoItem> photos, double width, double targetHeight, double gap, bool grouped = true, double textScale = 1)
     {
         if (photos.Count == 0 || width <= 0) return GalleryLayout.Empty;
         var blocks = new List<GalleryBlock>();
         var x = new double[photos.Count];
         var w = new double[photos.Count];
-        double y = 0;
+        double y = 0, monthHeight = MonthHeightAt(textScale), dayHeight = DayHeightAt(textScale), minDayWidth = MinDayWidth * textScale;
 
         if (!grouped)
         {
@@ -78,14 +82,14 @@ public static class JustifiedLayout
         for (var d = 0; d < days.Count;)
         {
             var day = days[d];
-            if (d == 0 || !SameMonth(days[d - 1].Date, day.Date)) Add(BlockKind.Month, MonthHeight, day.Date, day.First, 0, 0, width);
+            if (d == 0 || !SameMonth(days[d - 1].Date, day.Date)) Add(BlockKind.Month, monthHeight, day.Date, day.First, 0, 0, width);
 
             var together = 1;
             while (d + together < days.Count && SameMonth(day.Date, days[d + together].Date) && BandWidth(d, together + 1, MinScale) <= width) together++;
 
             if (together == 1 && BandWidth(d, 1, MinScale) > width)
             {
-                Add(BlockKind.Day, DayHeight, day.Date, day.First, day.Count, 0, width);
+                Add(BlockKind.Day, dayHeight, day.Date, day.First, day.Count, 0, width);
                 for (var i = day.First; i < day.First + day.Count;) i = Row(i, day.First + day.Count, day.Date);
                 y -= gap;
             }
@@ -106,7 +110,7 @@ public static class JustifiedLayout
         double BandWidth(int from, int count, double scale)
         {
             var total = DaySpacing * (count - 1);
-            for (var i = from; i < from + count; i++) total += Math.Max(MinDayWidth, PhotosWidth(days[i], scale));
+            for (var i = from; i < from + count; i++) total += Math.Max(minDayWidth, PhotosWidth(days[i], scale));
             return total;
         }
 
@@ -130,9 +134,9 @@ public static class JustifiedLayout
             for (var i = from; i < from + count; i++)
             {
                 var day = days[i];
-                var span = Math.Max(MinDayWidth, PhotosWidth(day, scale));
+                var span = Math.Max(minDayWidth, PhotosWidth(day, scale));
                 y = top;
-                Add(BlockKind.Day, DayHeight, day.Date, day.First, day.Count, left, span);
+                Add(BlockKind.Day, dayHeight, day.Date, day.First, day.Count, left, span);
                 var at = left;
                 for (var p = day.First; p < day.First + day.Count; p++)
                 {

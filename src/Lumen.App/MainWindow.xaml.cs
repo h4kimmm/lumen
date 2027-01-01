@@ -17,7 +17,8 @@ public sealed partial class MainWindow : Window
     private Destination _destination = new(Place.Photos);
     private string _search = "";
     private Dictionary<long, string> _folders = [];
-    private bool _refreshing, _refreshAgain;
+    private bool _refreshing, _refreshAgain, _sidebarChanged, _closed;
+    private SidebarData? _sidebar;
     private bool _wantsInspector = true;
     private readonly Settings _settings = Settings.Load();
 
@@ -78,12 +79,12 @@ public sealed partial class MainWindow : Window
         Root.Loaded += (_, _) => Gallery.Focus(FocusState.Programmatic);
         ShowInspector();
         Timeline.Navigate += offset => Gallery.ScrollTo(offset);
-        Closed += (_, _) => _library?.Dispose();
+        Closed += (_, _) => { _closed = true; _library?.Dispose(); };
 
         try
         {
             _library = new LibraryService(DispatcherQueue, _settings.AnalysisPaused);
-            _library.Changed += Refresh;
+            _library.Changed += () => Refresh();
             PrepareAnalysis();
             foreach (var panel in new[] { Inspector, Viewer.Info })
             {
@@ -123,9 +124,11 @@ public sealed partial class MainWindow : Window
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(nint window);
 
-    private async void Refresh()
+    /// <param name="photosOnly">Cambia solo ciò che si cerca: la barra laterale resta com'è, e i risultati arrivano prima.</param>
+    private async void Refresh(bool photosOnly = false)
     {
         if (_library is null) return;
+        _sidebarChanged |= !photosOnly;
         // Più avvisi ravvicinati diventano un solo aggiornamento in più.
         if (_refreshing) { _refreshAgain = true; return; }
         _refreshing = true;
@@ -136,9 +139,11 @@ public sealed partial class MainWindow : Window
                 _refreshAgain = false;
                 var (destination, search) = (_destination, _search);
                 var shown = search.Length > 0 ? Measures.Start("ricerca") : null;
-                var data = await _library.LoadSidebarAsync();
+                // Contare album e cartelle di una libreria grande richiede tempo: quando si può, prima si mostrano le foto.
+                var data = (_sidebar ?? SidebarData.Empty) with { Roots = await _library.LoadRootsAsync() };
+                var photosFirst = (search.Length > 0 || !destination.IsList) && Exists(destination, data);
+                if (!photosFirst) data = await LoadSidebarAsync();
                 _folders = data.Roots.ToDictionary(f => f.Id, f => f.Path);
-                Sidebar.Show(data, _library.Thumbnails);
                 // L'album o la cartella che si stava guardando può non esserci più.
                 if (!Exists(destination, data) && destination == _destination)
                 {
@@ -156,10 +161,24 @@ public sealed partial class MainWindow : Window
                 if (destination.Place == Place.Alike && search.Length == 0 && also.Count == 0 && photos is not null && photos.Photos.All(p => p.Id != destination.Id)) { Go(new(Place.Photos)); continue; }
                 Show(photos, data);
                 shown?.Invoke();
+                if (!photosFirst || !_sidebarChanged) continue;
+                data = await LoadSidebarAsync();
+                if (destination != _destination || search != _search) continue;
+                if (!Exists(destination, data)) Go(new(Place.Photos));
+                else if (photos is { Photos.Count: 0 }) Show(photos, data);
+                else PageTitle.Text = PageName(data);
             } while (_refreshAgain);
         }
         catch (Exception e) { Log.Write(e); }
         finally { _refreshing = false; }
+    }
+
+    private async Task<SidebarData> LoadSidebarAsync()
+    {
+        _sidebarChanged = false;
+        _sidebar = await _library!.LoadSidebarAsync();
+        Sidebar.Show(_sidebar, _library.Thumbnails);
+        return _sidebar;
     }
 
     private static bool Exists(Destination destination, SidebarData data) => destination.Place switch

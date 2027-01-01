@@ -94,7 +94,7 @@ public sealed partial class InspectorView : UserControl
         if (!photo.IsOutside) info.Add(Texts.Get("InfoTaken"), Texts.Moment(photo.TakenAt));
         var texts = new StackPanel { Spacing = 6 };
         info.Children.Add(texts);
-        var commands = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
+        var commands = new FlowPanel { Margin = new Thickness(0, 6, 0, 0) };
         var edit = new Button { Content = Texts.Get("ChangeDetails"), IsEnabled = false };
         var write = new Button { Content = Texts.Get("WriteToFile"), IsEnabled = false };
         ToolTipService.SetToolTip(write, Texts.Get("WriteHint"));
@@ -193,7 +193,9 @@ public sealed partial class InspectorView : UserControl
         {
             var row = new Grid { ColumnSpacing = 12, ColumnDefinitions = { new() { Width = GridLength.Auto }, new() } };
             row.Children.Add(new TextBlock { Text = label, Style = Styled("QuietText") });
-            var text = new TextBlock { Text = value, Style = Styled("BodyText"), FontSize = 13, HorizontalAlignment = HorizontalAlignment.Right };
+            var text = new TextBlock { Text = value, Style = Styled("BodyText"), FontSize = 13, HorizontalAlignment = HorizontalAlignment.Right, TextAlignment = TextAlignment.Right };
+            // Con il testo grande un valore tagliato non si leggerebbe più: va a capo.
+            if (TextScale.IsLarge) text.TextWrapping = TextWrapping.Wrap;
             ToolTipService.SetToolTip(text, value);
             Grid.SetColumn(text, 1);
             row.Children.Add(text);

@@ -7,11 +7,11 @@ public static class ListLayout
 {
     public const double RowHeight = 56;
 
-    public static GalleryLayout Build(IReadOnlyList<PhotoItem> photos, double width, bool grouped)
+    public static GalleryLayout Build(IReadOnlyList<PhotoItem> photos, double width, bool grouped, double textScale = 1)
     {
         if (photos.Count == 0 || width <= 0) return GalleryLayout.Empty;
         var blocks = new List<GalleryBlock>();
-        double y = 0;
+        double y = 0, monthHeight = JustifiedLayout.MonthHeightAt(textScale);
         for (var i = 0; i < photos.Count; i++)
         {
             var date = DateOnly.FromDateTime(photos[i].TakenAt);
@@ -20,8 +20,8 @@ public static class ListLayout
                 if (i > 0) y += JustifiedLayout.BandGap;
                 var end = i;
                 while (end < photos.Count && SameMonth(photos[end].TakenAt, photos[i].TakenAt)) end++;
-                blocks.Add(new GalleryBlock(BlockKind.Month, y, JustifiedLayout.MonthHeight, date, i, end - i, 0, width));
-                y += JustifiedLayout.MonthHeight;
+                blocks.Add(new GalleryBlock(BlockKind.Month, y, monthHeight, date, i, end - i, 0, width));
+                y += monthHeight;
             }
             blocks.Add(new GalleryBlock(BlockKind.Row, y, RowHeight, date, i, 1, 0, width));
             y += RowHeight;
