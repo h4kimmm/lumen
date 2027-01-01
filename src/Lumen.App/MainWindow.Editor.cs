@@ -15,7 +15,14 @@ public sealed partial class MainWindow
     private void PrepareEditor()
     {
         Viewer.EditRequested += Edit;
-        Viewer.CompareRequested += (photos, index) => CompareWith(photos, index, index + 1 < photos.Count ? index + 1 : index - 1);
+        Viewer.CompareRequested += (photos, index) =>
+        {
+            var current = photos[index];
+            photos = photos.Where(p => !p.IsVideo).ToList();
+            index = 0;
+            while (photos[index].Id != current.Id) index++;
+            CompareWith(photos, index, index + 1 < photos.Count ? index + 1 : index - 1);
+        };
         Editor.TitleBarChanged += LetClicksThrough;
         Editor.SaveRequested += () => Run(async () => { await SaveEditAsync(); CloseEditor(); });
         Editor.CloseRequested += () => Run(async () => { if (await LeaveEditorAsync()) CloseEditor(); });
@@ -148,6 +155,9 @@ public sealed partial class MainWindow
 
     private async Task ExportAsync(IReadOnlyList<PhotoItem> photos)
     {
+        // I video sono già pronti da copiare così come sono: qui si esportano le foto.
+        photos = photos.Where(p => !p.IsVideo).ToList();
+        if (photos.Count == 0) return;
         // Una alla volta si scaricano da sole, all'apertura; tante insieme possono occupare molto spazio.
         var cloud = photos.Count(p => p.IsCloudOnly);
         if (cloud > 1 && !await ConfirmAsync(Texts.Format("DownloadTitle", Texts.Number(cloud)), Texts.Get("DownloadBody"), Texts.Get("Download"))) return;

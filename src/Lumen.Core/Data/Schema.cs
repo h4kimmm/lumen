@@ -120,5 +120,13 @@ internal static class Schema
             vector BLOB,
             colors INTEGER NOT NULL);
         """,
+        // Video: la durata in millesimi di secondo. Motion: la parte in movimento di una Live Photo;
+        // paired: la sua foto le sta accanto, quindi nella libreria si vede solo quella.
+        """
+        ALTER TABLE files ADD COLUMN duration INTEGER;
+        ALTER TABLE files ADD COLUMN motion INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE files ADD COLUMN paired INTEGER NOT NULL DEFAULT 0;
+        CREATE INDEX files_motion ON files(motion) WHERE motion=1;
+        """,
     ];
 }

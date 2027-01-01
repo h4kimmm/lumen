@@ -182,14 +182,14 @@ public sealed partial class LibraryDatabase : IDisposable
             using var tx = _db.BeginTransaction();
             foreach (var p in changes.Added.Where(p => folders.Contains(p.FolderId)))
                 Run("""
-                    INSERT INTO files(photo_id, folder_id, path, size, modified, cloud_only, taken_at, width, height, camera_make, camera_model)
-                    VALUES ($photo, $folder, $path, $size, $mod, $cloud, $taken, $w, $h, $make, $model)
+                    INSERT INTO files(photo_id, folder_id, path, size, modified, cloud_only, taken_at, width, height, camera_make, camera_model, duration, motion)
+                    VALUES ($photo, $folder, $path, $size, $mod, $cloud, $taken, $w, $h, $make, $model, $duration, $motion)
                     """, tx, [.. Location(p), .. Details(p), ("$photo", PhotoWith(p.Fingerprint, tx) ?? CreatePhoto(p.Fingerprint, tx))]);
             foreach (var (id, p) in changes.Updated.Where(u => folders.Contains(u.Photo.FolderId)))
             {
                 Run("""
                     UPDATE files SET folder_id=$folder, path=$path, size=$size, modified=$mod, cloud_only=$cloud, missing=0, deleted_at=NULL,
-                        taken_at=$taken, width=$w, height=$h, camera_make=$make, camera_model=$model
+                        taken_at=$taken, width=$w, height=$h, camera_make=$make, camera_model=$model, duration=$duration, motion=$motion
                     WHERE id=$id
                     """, tx, [.. Location(p), .. Details(p), ("$id", id)]);
                 SetContent(id, p.Fingerprint, tx);
@@ -201,6 +201,7 @@ public sealed partial class LibraryDatabase : IDisposable
                     """, tx, [.. Location(p), ("$id", id)]);
             foreach (var id in changes.Missing)
                 Run("UPDATE files SET missing=1 WHERE id=$id", tx, ("$id", id));
+            Pair(tx);
             tx.Commit();
         }
 
@@ -208,7 +209,21 @@ public sealed partial class LibraryDatabase : IDisposable
             [("$folder", p.FolderId), ("$path", p.RelativePath), ("$size", p.Size), ("$mod", p.ModifiedTicks), ("$cloud", p.IsCloudOnly ? 1 : 0)];
         static (string, object?)[] Details(ScannedPhoto p) =>
             [("$taken", p.Metadata.TakenAt.Ticks), ("$w", p.Metadata.Width), ("$h", p.Metadata.Height),
-             ("$make", p.Metadata.CameraMake), ("$model", p.Metadata.CameraModel)];
+             ("$make", p.Metadata.CameraMake), ("$model", p.Metadata.CameraModel),
+             ("$duration", (long?)p.Metadata.Duration?.TotalMilliseconds), ("$motion", p.Metadata.IsMotion ? 1 : 0)];
+    }
+
+    /// <summary>"s" è la foto di cui "f" è la parte in movimento: stessa cartella e stesso nome, come li scrive l'iPhone.</summary>
+    private const string Companion = """
+        s.folder_id=f.folder_id AND s.path >= substr(f.path, 1, length(f.path) - 4) || '.' AND s.path < substr(f.path, 1, length(f.path) - 4) || '/'
+            AND (s.path LIKE '%.heic' OR s.path LIKE '%.jpg' OR s.path LIKE '%.jpeg' OR s.path LIKE '%.heif')
+        """;
+
+    /// <summary>Una Live Photo è una foto sola: la sua parte in movimento si nasconde finché la foto le sta accanto.</summary>
+    private void Pair(SqliteTransaction? tx = null)
+    {
+        const string paired = $"EXISTS (SELECT 1 FROM files s WHERE {Companion} AND s.missing=0)";
+        Run($"UPDATE files AS f SET paired={paired} WHERE f.motion=1 AND f.path LIKE '%.mov' AND f.paired <> {paired}", tx);
     }
 
     private long? PhotoWith(string? fingerprint, SqliteTransaction tx) =>

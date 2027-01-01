@@ -49,6 +49,6 @@ public sealed record ShotDetails(string? Camera, string? Lens, double? FocalLeng
     }
 
     /// <summary>Molte fotocamere ripetono la marca nel modello: "Canon" e "Canon EOS R6".</summary>
-    internal static string? Name(string? make, string? model) =>
+    public static string? Name(string? make, string? model) =>
         model is null ? make : make is null || model.StartsWith(make.Split(' ')[0], StringComparison.OrdinalIgnoreCase) ? model : $"{make} {model}";
 }

@@ -61,8 +61,11 @@ public static class RecycleBin
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write(e); }
             }
         }
-        return deleted.Where(d => found.ContainsKey(d.FullPath)).DistinctBy(d => d.FullPath, StringComparer.OrdinalIgnoreCase)
+        var items = deleted.Where(d => found.ContainsKey(d.FullPath)).DistinctBy(d => d.FullPath, StringComparer.OrdinalIgnoreCase)
             .Select(d => new BinItem(d, found[d.FullPath])).OrderByDescending(b => b.Place.DeletedAt).ToList();
+        // La parte in movimento di una Live Photo segue la sua foto: nel Cestino si vede un elemento solo.
+        var motions = items.Where(i => i.File.MotionOf is { } photo && items.Any(p => p.File.Id == photo)).ToLookup(i => i.File.MotionOf!.Value);
+        return items.Except(motions.SelectMany(m => m)).Select(i => i with { Motion = motions[i.File.Id].FirstOrDefault() }).ToList();
     }
 
     /// <summary>Rimette il file dov'era. False se al suo posto ce n'è già un altro o il disco lo impedisce.</summary>
@@ -103,4 +106,5 @@ public static class RecycleBin
 }
 
 /// <summary>Una foto eliminata da LUMEN e ancora recuperabile.</summary>
-public sealed record BinItem(DeletedFile File, RecycledFile Place);
+/// <param name="Motion">La parte in movimento, per una Live Photo.</param>
+public sealed record BinItem(DeletedFile File, RecycledFile Place, BinItem? Motion = null);

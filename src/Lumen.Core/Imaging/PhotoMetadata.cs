@@ -9,12 +9,25 @@ using Directory = MetadataExtractor.Directory;
 namespace Lumen.Core.Imaging;
 
 /// <summary>Larghezza e altezza sono quelle viste a schermo, dopo la rotazione. Valgono 0 se sconosciute.</summary>
-public sealed record PhotoMetadata(DateTime TakenAt, int Width, int Height, string? CameraMake = null, string? CameraModel = null);
+/// <param name="Duration">Solo per i video.</param>
+/// <param name="IsMotion">La parte in movimento di una Live Photo dell'iPhone.</param>
+public sealed record PhotoMetadata(DateTime TakenAt, int Width, int Height, string? CameraMake = null, string? CameraModel = null,
+    TimeSpan? Duration = null, bool IsMotion = false);
 
 public static class MetadataReader
 {
     // La fotografia più antica conosciuta è del 1826: date precedenti sono errori della fotocamera.
     private static readonly DateTime Earliest = new(1826, 1, 1);
+
+    /// <summary>I dati di una foto o di un video, secondo il nome del file.</summary>
+    /// <param name="videoFallback">Chiede a Windows ciò che l'intestazione di un video non dice.</param>
+    public static PhotoMetadata Read(Stream stream, string name, DateTime fallbackDate, Func<VideoDetails?>? videoFallback = null)
+    {
+        if (!Scanning.PhotoFormats.IsVideo(name)) return Read(stream, fallbackDate, Scanning.PhotoFormats.IsRaw(name));
+        var video = VideoFile.Read(stream);
+        if (!video.IsComplete) video = video.Or(videoFallback?.Invoke());
+        return new(video.TakenAt ?? fallbackDate, video.Width, video.Height, video.Make, video.Model, video.Duration, video.IsMotion);
+    }
 
     /// <param name="isRaw">Per i RAW misure e ciò che manca arrivano da LibRaw: l'EXIF descrive spesso solo l'anteprima.</param>
     public static PhotoMetadata Read(Stream stream, DateTime fallbackDate, bool isRaw = false)

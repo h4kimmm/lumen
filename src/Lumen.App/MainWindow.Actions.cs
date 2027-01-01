@@ -44,14 +44,16 @@ public sealed partial class MainWindow
     {
         if (_library is null || photos.Count == 0) return;
         var ids = photos.Select(p => p.Id).ToArray();
+        // Modificare, confrontare ed esportare valgono solo per le foto.
+        var still = photos.Where(p => !p.IsVideo).ToList();
         var menu = new MenuFlyout();
         var favorite = new ToggleMenuFlyoutItem { Text = Texts.Get("FavoriteMenu"), IsChecked = photos.All(p => p.IsFavorite), KeyboardAcceleratorTextOverride = "F" };
         favorite.Click += (_, _) => ToggleFavorites(photos);
         menu.Items.Add(favorite);
         menu.Items.Add(Item("Rotate", () => { Rotate(photos); return Task.CompletedTask; }));
-        if (photos.Count == 1) menu.Items.Add(Item("Edit", () => { Edit(photos[0]); return Task.CompletedTask; }));
+        if (photos.Count == 1 && still.Count == 1) menu.Items.Add(Item("Edit", () => { Edit(photos[0]); return Task.CompletedTask; }));
         if (photos.Count == 1 && _library.Analysis.IsAvailable) menu.Items.Add(Item("FindAlike", () => { ShowAlike(photos[0]); return Task.CompletedTask; }));
-        if (photos.Count > 1) menu.Items.Add(Item("Compare", () => { CompareWith(photos, 0, 1); return Task.CompletedTask; }));
+        if (still.Count > 1) menu.Items.Add(Item("Compare", () => { CompareWith(still, 0, 1); return Task.CompletedTask; }));
 
         var albums = new MenuFlyoutSubItem { Text = Texts.Get("AddToAlbum") };
         foreach (var album in _library.Data.Albums().Where(a => a.Rules is null))
@@ -70,7 +72,7 @@ public sealed partial class MainWindow
             menu.Items.Add(Item("RemoveFromAlbum", () => { _library.Data.RemoveFromAlbum(album, ids); return Task.CompletedTask; }));
         }
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(Item("ExportMenu", () => ExportAsync(photos)));
+        if (still.Count > 0) menu.Items.Add(Item("ExportMenu", () => ExportAsync(still)));
         if (photos.Count == 1) menu.Items.Add(Item("ShowInExplorer", () => { Explorer.Select(PathOf(photos[0])); return Task.CompletedTask; }));
         menu.Items.Add(Item("DeletePhotos", () => DeletePhotosAsync(photos)));
         menu.ShowAt(at, point);

@@ -11,7 +11,7 @@ public enum RuleKind { Tag, Date, Shape, Folder, Favorite, Format, Color }
 
 /// <param name="Value">
 /// Tag: il suo numero. Date: "2026", "2026-08" o "2026-08-22". Shape: "landscape", "portrait" o "square".
-/// Folder: numero della cartella e sottocartella separati da "|". Format: "jpeg", "png", "webp", "heic" o "raw". Favorite: vuoto. Color: un nome di <see cref="Vision.NamedColor"/>.
+/// Folder: numero della cartella e sottocartella separati da "|". Format: "jpeg", "png", "webp", "heic", "raw" o "video". Favorite: vuoto. Color: un nome di <see cref="Vision.NamedColor"/>.
 /// </param>
 public sealed record AlbumRule(RuleKind Kind, string Value);
 
@@ -55,7 +55,7 @@ public sealed record AlbumRules(bool All, IReadOnlyList<AlbumRule> Rules)
                     _ => "0",
                 };
             case RuleKind.Format:
-                IReadOnlyList<string> extensions = rule.Value switch { "jpeg" => [".jpg", ".jpeg"], "png" => [".png"], "webp" => [".webp"], "heic" => [".heic", ".heif"], "raw" => PhotoFormats.Raw, _ => [] };
+                IReadOnlyList<string> extensions = rule.Value switch { "jpeg" => [".jpg", ".jpeg"], "png" => [".png"], "webp" => [".webp"], "heic" => [".heic", ".heif"], "raw" => PhotoFormats.Raw, "video" => PhotoFormats.Video, _ => [] };
                 return extensions.Count == 0 ? "0" : string.Join(" OR ", extensions.Select(e => $"f.path LIKE '%{e}'"));
             case RuleKind.Folder when rule.Value.Split('|', 2) is [var id, var sub] && long.TryParse(id, CultureInfo.InvariantCulture, out var folder):
                 args.Add((name, folder));

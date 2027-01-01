@@ -41,7 +41,7 @@ public static class PhotoImporter
                     using var stream = files.OpenRead(path);
                     var fingerprint = Fingerprint.Compute(stream);
                     stream.Position = 0;
-                    var taken = MetadataReader.Read(stream, new DateTime(entry.ModifiedTicks, DateTimeKind.Utc).ToLocalTime(), PhotoFormats.IsRaw(entry.Name)).TakenAt;
+                    var taken = MetadataReader.Read(stream, entry.Name, new DateTime(entry.ModifiedTicks, DateTimeKind.Utc).ToLocalTime()).TakenAt;
                     items.Add(new ImportItem(path, entry.Name, entry.Size, taken, fingerprint, known.Contains(fingerprint)));
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }

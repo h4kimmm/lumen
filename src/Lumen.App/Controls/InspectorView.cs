@@ -92,6 +92,7 @@ public sealed partial class InspectorView : UserControl
         info.Add(Texts.Get("InfoName"), Path.GetFileName(photo.RelativePath));
         info.Add(Texts.Get("InfoFormat"), Texts.PhotoFormat(photo.RelativePath));
         if (photo.Width > 0) info.Add(Texts.Get("InfoResolution"), $"{photo.Width} × {photo.Height}");
+        if (photo.Duration is { } length) info.Add(Texts.Get("InfoLength"), Texts.Length(length));
         if (!photo.IsOutside) info.Add(Texts.Get("InfoTaken"), Texts.Moment(photo.TakenAt));
         var texts = new StackPanel { Spacing = 6 };
         info.Children.Add(texts);
@@ -121,7 +122,12 @@ public sealed partial class InspectorView : UserControl
             // Leggere una foto che sta solo nel cloud la scaricherebbe.
             var (details, inFile) = photo.IsCloudOnly || size is null ? (null, new PhotoDetails(photo.TakenAt)) : await Task.Run(() =>
             {
-                using var file = File.OpenRead(path);
+                using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                if (photo.IsVideo)
+                {
+                    var video = VideoFile.Read(file);
+                    return (new ShotDetails(ShotDetails.Name(video.Make, video.Model), null, null, null, null, null), new PhotoDetails(photo.TakenAt, Latitude: video.Latitude, Longitude: video.Longitude));
+                }
                 var shotDetails = ShotDetails.Read(file, PhotoFormats.IsRaw(path));
                 file.Position = 0;
                 return (shotDetails, DetailsReader.Read(file, photo.TakenAt));

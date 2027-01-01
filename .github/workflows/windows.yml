@@ -129,6 +129,19 @@ jobs:
       - uses: ./.github/actions/installa
       - shell: pwsh
         run: ./build/prova-raw.ps1 -Exe $env:LUMEN_EXE -Foto raw\foto -Out artifacts/schermate
+  video:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/installa
+      - shell: pwsh
+        run: ./build/prova-video.ps1 -Exe $env:LUMEN_EXE -Out artifacts/schermate
   prestazioni:
     needs: build
     runs-on: windows-latest

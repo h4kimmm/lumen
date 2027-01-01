@@ -9,7 +9,8 @@ public sealed record ScanResult(IReadOnlyList<LibraryFolder> OfflineFolders, IRe
 /// Confronta il disco con la libreria. Prima elenca tutte le cartelle, poi legge solo i file nuovi o cambiati:
 /// conoscere subito ciò che manca permette di riconoscere una foto spostata anche tra cartelle diverse.
 /// </summary>
-public sealed class LibraryScanner(IFileSource files, int batchSize = 64)
+/// <param name="videoDetails">Legge durata e misure di un video quando il file non le dichiara in modo semplice.</param>
+public sealed class LibraryScanner(IFileSource files, int batchSize = 64, Func<string, VideoDetails?>? videoDetails = null)
 {
     private sealed record Found(LibraryFolder Folder, string RelativePath, FileEntry Entry)
     {
@@ -140,7 +141,7 @@ public sealed class LibraryScanner(IFileSource files, int batchSize = 64)
             using var stream = files.OpenRead(item.FullPath);
             var fingerprint = Fingerprint.Compute(stream);
             stream.Position = 0;
-            return Describe(item, fingerprint, MetadataReader.Read(stream, FileDate(item), PhotoFormats.IsRaw(item.Entry.Name)));
+            return Describe(item, fingerprint, MetadataReader.Read(stream, item.Entry.Name, FileDate(item), () => videoDetails?.Invoke(item.FullPath)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

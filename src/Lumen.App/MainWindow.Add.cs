@@ -68,7 +68,7 @@ public sealed partial class MainWindow
     private async Task AddSinglePhotosAsync()
     {
         var picker = new FileOpenPicker(AppWindow.Id) { SuggestedStartLocation = PickerLocationId.PicturesLibrary, ViewMode = PickerViewMode.Thumbnail };
-        foreach (var type in PhotoTypes.Concat(PhotoFormats.Raw)) picker.FileTypeFilter.Add(type);
+        foreach (var type in PhotoTypes.Concat(PhotoFormats.Raw).Concat(PhotoFormats.Video)) picker.FileTypeFilter.Add(type);
         var picked = await picker.PickMultipleFilesAsync();
         if (picked.Count == 0) return;
         if (_library!.AddPhotos(picked.Select(p => p.Path).Where(PhotoFormats.IsSupported)) == 0) await TellAsync(Texts.Get("PhotosAlreadyIncluded"));

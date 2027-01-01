@@ -139,15 +139,15 @@
   <data name="Chosen"><value>{0} scelte</value></data>
   <data name="DeletePhotos"><value>Elimina…</value></data>
   <data name="DeletePhotoTitle"><value>Spostare "{0}" nel Cestino?</value></data>
-  <data name="DeletePhotosTitle"><value>Spostare {0} foto nel Cestino?</value></data>
+  <data name="DeletePhotosTitle"><value>Spostare {0} nel Cestino?</value></data>
   <data name="DeletePhotosBody"><value>Si può recuperare dal Cestino di Windows finché non lo svuoti.</value></data>
-  <data name="DeletePhotosCopies"><value>Alcune foto hanno più copie: vengono spostati {0} file in tutto.</value></data>
+  <data name="DeletePhotosCopies"><value>Alcuni hanno più copie: vengono spostati {0} file in tutto.</value></data>
   <data name="MoveToBin"><value>Sposta nel Cestino</value></data>
   <data name="ChooseCopiesTitle"><value>Quale copia vuoi eliminare?</value></data>
   <data name="ChooseCopiesBody"><value>Questa foto si trova in {0} file identici. Quelli scelti vanno nel Cestino di Windows.</value></data>
   <data name="NotDeleted"><value>File non eliminati: {0}. Potrebbero essere aperti in un altro programma o protetti.</value></data>
   <data name="Bin"><value>Cestino</value></data>
-  <data name="BinBody"><value>Le foto eliminate da LUMEN sono nel Cestino di Windows. Lo spazio si libera quando lo svuoti.</value></data>
+  <data name="BinBody"><value>Le foto e i video eliminati da LUMEN sono nel Cestino di Windows. Lo spazio si libera quando lo svuoti.</value></data>
   <data name="InBin"><value>{0} nel Cestino</value></data>
   <data name="NoBinTitle"><value>Nessuna foto eliminata</value></data>
   <data name="NoBinBody"><value>Le foto che elimini da LUMEN vanno nel Cestino di Windows, e finché sono lì le ritrovi in questa pagina.</value></data>
@@ -158,7 +158,7 @@
   <data name="DeleteForeverButton.Content"><value>Elimina per sempre</value></data>
   <data name="DeleteForever"><value>Elimina per sempre</value></data>
   <data name="DeleteForeverOne"><value>Eliminare "{0}" per sempre?</value></data>
-  <data name="DeleteForeverMany"><value>Eliminare {0} foto per sempre?</value></data>
+  <data name="DeleteForeverMany"><value>Eliminare {0} per sempre?</value></data>
   <data name="DeleteForeverBody"><value>I file vengono tolti anche dal Cestino di Windows e non si possono più recuperare.</value></data>
   <data name="NotRestored"><value>File non ripristinati: {0}. Al loro posto c'è già un altro file, oppure il disco non è collegato.</value></data>
   <data name="Settings"><value>Impostazioni</value></data>
@@ -236,7 +236,7 @@
   <data name="NoSources"><value>Non trovo schede o telefoni. Collega il telefono, sbloccalo e consenti l'accesso alle foto, oppure scegli una cartella da "Cambia origine".</value></data>
   <data name="ReadingSource"><value>Cerco le foto</value></data>
   <data name="ReadingCount"><value>Cerco le foto: {0} finora</value></data>
-  <data name="SourceEmpty"><value>Qui non ci sono foto JPEG, PNG, WebP, HEIC o RAW.</value></data>
+  <data name="SourceEmpty"><value>Qui non ci sono foto o video che LUMEN sa leggere.</value></data>
   <data name="SourceUnreadable"><value>Non riesco a leggere le foto. Controlla che sia collegato e sbloccato, poi sceglilo di nuovo da "Cambia origine".</value></data>
   <data name="ImportSummary"><value>{0} selezionate su {1}, {2} già in LUMEN</value></data>
   <data name="SelectAll"><value>Seleziona tutte</value></data>
@@ -252,7 +252,7 @@
   <data name="Pictures"><value>Immagini</value></data>
   <data name="ImportTarget"><value>Cartella di destinazione: {0}</value></data>
   <data name="CopyNote"><value>Gli originali restano dove sono. LUMEN segue la cartella di destinazione. Video e RAW non vengono importati.</value></data>
-  <data name="MoveNote"><value>Ogni originale viene tolto solo dopo aver verificato la copia. Video e RAW restano dove sono.</value></data>
+  <data name="MoveNote"><value>Ogni originale viene tolto solo dopo aver verificato la copia.</value></data>
   <data name="ImportProgress"><value>{0} di {1}</value></data>
   <data name="ImportDone"><value>{0} importate</value></data>
   <data name="ImportFailed"><value>Non riuscite: {0}. Gli originali sono ancora al loro posto.</value></data>
@@ -353,8 +353,8 @@
   <data name="DescriptionLabel"><value>Descrizione</value></data>
   <data name="AuthorLabel"><value>Autore</value></data>
   <data name="Removed"><value>tolto dal file</value></data>
-  <data name="CannotWriteTitle"><value>LUMEN non scrive nei file HEIC e RAW</value></data>
-  <data name="CannotWriteBody"><value>In questi formati i dati sono intrecciati alla foto e non c'è un modo abbastanza sicuro di cambiarli. Restano in LUMEN e seguono la foto quando la esporti.</value></data>
+  <data name="CannotWriteTitle"><value>LUMEN non scrive nei video e nei file HEIC e RAW</value></data>
+  <data name="CannotWriteBody"><value>In questi formati i dati sono intrecciati al contenuto e non c'è un modo abbastanza sicuro di cambiarli. Restano in LUMEN, e le foto li portano con sé quando le esporti.</value></data>
   <data name="NothingToWriteTitle"><value>Non c'è nulla da scrivere</value></data>
   <data name="NothingToWriteBody"><value>Questa foto non ha tag né dati cambiati in LUMEN.</value></data>
   <data name="WriteTitle"><value>Scrivere questi dati in "{0}"?</value></data>
@@ -366,4 +366,20 @@
   <data name="NotWrittenTitle"><value>Dati non scritti</value></data>
   <data name="NotWrittenBody"><value>{0}: il file è rimasto com'era. Potrebbe essere aperto in un altro programma, protetto o fatto in un modo che LUMEN non sa cambiare senza rischi.</value></data>
   <data name="SaveIn"><value>Salva in</value></data>
+  <data name="ItemCountOne"><value>1 elemento</value></data>
+  <data name="ItemCountMany"><value>{0} elementi</value></data>
+  <data name="VideoCountOne"><value>1 video</value></data>
+  <data name="VideoCountMany"><value>{0} video</value></data>
+  <data name="PhotosAndVideos"><value>{0} e {1}</value></data>
+  <data name="Video"><value>Video</value></data>
+  <data name="VideoOf"><value>video di {0}</value></data>
+  <data name="VideoPosition"><value>Posizione nel video</value></data>
+  <data name="Volume"><value>Volume</value></data>
+  <data name="Play"><value>Riproduci (Spazio)</value></data>
+  <data name="Pause"><value>Pausa (Spazio)</value></data>
+  <data name="Mute"><value>Togli l'audio (M)</value></data>
+  <data name="Unmute"><value>Rimetti l'audio (M)</value></data>
+  <data name="InfoLength"><value>Durata</value></data>
+  <data name="VideoTitle"><value>Windows non riesce a riprodurre questo video</value></data>
+  <data name="VideoBody"><value>Di solito manca un'estensione di Microsoft Store: gli iPhone e molti telefoni registrano in HEVC. Installala e riapri LUMEN. Può essere a pagamento.</value></data>
 </root>

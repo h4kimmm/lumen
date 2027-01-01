@@ -16,7 +16,7 @@ namespace Lumen.App.Controls;
 /// <summary>Una foto nella griglia. Viene riusata per foto diverse mentre si scorre.</summary>
 public sealed partial class PhotoCell : UserControl
 {
-    private const string HeartGlyph = "\uEB51", FullHeartGlyph = "\uEB52", CloudGlyph = "\uE753", BrokenGlyph = "\uE91B";
+    private const string HeartGlyph = "\uEB51", FullHeartGlyph = "\uEB52", CloudGlyph = "\uE753", VideoGlyph = "\uE714", BrokenGlyph = "\uE91B";
     private static readonly UISettings Settings = new();
 
     private readonly TurnedImage _image = new();
@@ -126,7 +126,7 @@ public sealed partial class PhotoCell : UserControl
         SetSelected(selected);
         _image.Turn = photo.Rotation;
         // "RAW" distingue i due file di chi scatta in RAW e JPEG insieme, che nella griglia stanno vicini.
-        string?[] marks = { PhotoFormats.IsRaw(photo.RelativePath) ? "RAW" : null, photo.Copies > 1 ? Texts.Format("Copies", Texts.Number(photo.Copies)) : null };
+        string?[] marks = { photo.IsVideo ? photo.Duration is { } length ? Texts.Length(length) : Texts.Get("Video") : null, PhotoFormats.IsRaw(photo.RelativePath) ? "RAW" : null, photo.Copies > 1 ? Texts.Format("Copies", Texts.Number(photo.Copies)) : null };
         _copiesText.Text = string.Join(", ", marks.Where(m => m is not null));
         _copies.Visibility = _copiesText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetName(this, Describe(photo));
@@ -157,6 +157,7 @@ public sealed partial class PhotoCell : UserControl
         var date = DateOnly.FromDateTime(photo.TakenAt);
         var text = $"{Path.GetFileName(photo.RelativePath)}, {Texts.Day(date)} {Texts.Month(date)}";
         if (PhotoFormats.IsRaw(photo.RelativePath)) text += ", RAW";
+        if (photo.IsVideo) text += ", " + (photo.Duration is { } length ? Texts.Format("VideoOf", Texts.Length(length)) : Texts.Get("Video").ToLowerInvariant());
         if (photo.Copies > 1) text += ", " + Texts.Format("Copies", Texts.Number(photo.Copies));
         return photo.IsFavorite ? Texts.Format("FavoritePhoto", text) : text;
     }
@@ -205,11 +206,11 @@ public sealed partial class PhotoCell : UserControl
             if (ct.IsCancellationRequested) return;
             if (path is null)
             {
-                ShowState(BrokenGlyph);
+                ShowState(Photo is { IsVideo: true } ? VideoGlyph : BrokenGlyph);
                 return;
             }
             var bitmap = new BitmapImage { DecodePixelType = DecodePixelType.Logical, DecodePixelHeight = (int)Math.Clamp(_image.Turn % 180 == 0 ? ActualHeight : ActualWidth, 160, 480) };
-            bitmap.ImageFailed += (_, _) => { if (!ct.IsCancellationRequested) ShowState(BrokenGlyph); };
+            bitmap.ImageFailed += (_, _) => { if (!ct.IsCancellationRequested) ShowState(Photo is { IsVideo: true } ? VideoGlyph : BrokenGlyph); };
             bitmap.UriSource = new Uri(path);
             _image.Image.Source = bitmap;
             if (!ready && Settings.AnimationsEnabled) FadeIn();

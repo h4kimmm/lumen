@@ -147,7 +147,7 @@ public sealed class AlbumDialog
         {
             var photos = await _library.LoadAsync(new(Rules: Rules));
             if (mine != _asked) return;
-            _hint.Text = Texts.Format("SmartHint", Texts.Photos(photos.Count));
+            _hint.Text = Texts.Format("SmartHint", Texts.Photos(photos));
             _preview.Children.Clear();
             foreach (var photo in photos.Where(p => p.Picture is not null).Take(PreviewCount))
             {
@@ -178,7 +178,7 @@ public sealed class AlbumDialog
             [RuleKind.Folder] = folders,
             [RuleKind.Shape] = new Choice[] { new(Texts.Get("Landscape"), "landscape"), new(Texts.Get("Portrait"), "portrait"), new(Texts.Get("Square"), "square") },
             [RuleKind.Color] = colors ? Enum.GetNames<Lumen.Core.Vision.NamedColor>().Select(c => new Choice(Texts.Get("Color" + c), c)).ToList() : new List<Choice>(),
-            [RuleKind.Format] = new Choice[] { new("JPEG", "jpeg"), new("PNG", "png"), new("WebP", "webp"), new("HEIC", "heic"), new("RAW", "raw") },
+            [RuleKind.Format] = new Choice[] { new("JPEG", "jpeg"), new("PNG", "png"), new("WebP", "webp"), new("HEIC", "heic"), new("RAW", "raw"), new(Texts.Get("Video"), "video") },
         };
 
         void Add(FolderNode node, string parent)

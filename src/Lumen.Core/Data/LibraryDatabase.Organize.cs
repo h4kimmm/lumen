@@ -11,7 +11,7 @@ namespace Lumen.Core.Data;
 public sealed partial class LibraryDatabase
 {
     // Un file si vede se è sul disco e la sua cartella è ancora nella libreria.
-    private const string Live = "f.missing=0 AND f.folder_id IN (SELECT id FROM folders WHERE removed=0)";
+    private const string Live = "f.missing=0 AND f.paired=0 AND f.folder_id IN (SELECT id FROM folders WHERE removed=0)";
 
     // Le misure come si vedono: dopo ritaglio e quarti di giro.
     internal const string EditedWidth = "iif(p.edit IS NULL, f.width, edited_width(p.edit, f.width, f.height))";
@@ -19,6 +19,8 @@ public sealed partial class LibraryDatabase
     /// <summary>La data scelta in LUMEN, o quella del file.</summary>
     internal const string Taken = "coalesce(p.taken_at, f.taken_at)";
     private const string Wide = $"iif(p.rotation % 180 = 0, {EditedWidth}, {EditedHeight})", Tall = $"iif(p.rotation % 180 = 0, {EditedHeight}, {EditedWidth})";
+
+    private static readonly string IsVideo = string.Join(" OR ", Scanning.PhotoFormats.Video.Select(e => $"f.path LIKE '%{e}'"));
 
     private static PhotoEdit? Edit(SqliteDataReader r, int column) => PhotoEdit.FromJson(r.IsDBNull(column) ? null : r.GetString(column));
     private static string? Picture(SqliteDataReader r, int fingerprint, int edit) => PhotoItem.PictureOf(r.IsDBNull(fingerprint) ? null : r.GetString(fingerprint), Edit(r, edit));
@@ -76,7 +78,7 @@ public sealed partial class LibraryDatabase
             var photos = Query($"""
                 SELECT p.id, f.folder_id, f.path, p.fingerprint, {Taken},
                     {Wide}, {Tall}, p.favorite, f.cloud_only,
-                    (SELECT count(*) FROM files f WHERE f.photo_id=p.id AND {Live}), p.rotation, p.edit,
+                    (SELECT count(*) FROM files f WHERE f.photo_id=p.id AND {Live}), p.rotation, p.edit, f.duration,
                     min(f.cloud_only * 1000000000000 + f.id)
                 FROM files f JOIN photos p ON p.id=f.photo_id
                 WHERE {where}
@@ -84,7 +86,8 @@ public sealed partial class LibraryDatabase
                 ORDER BY {order}
                 """,
                 r => new PhotoItem(r.GetInt64(0), r.GetInt64(1), r.GetString(2), r.IsDBNull(3) ? null : r.GetString(3),
-                    new DateTime(r.GetInt64(4)), r.GetInt32(5), r.GetInt32(6), r.GetBoolean(7), r.GetBoolean(8), r.GetInt32(9), r.GetInt32(10), Edit(r, 11)), [.. args]);
+                    new DateTime(r.GetInt64(4)), r.GetInt32(5), r.GetInt32(6), r.GetBoolean(7), r.GetBoolean(8), r.GetInt32(9), r.GetInt32(10), Edit(r, 11),
+                    r.IsDBNull(12) ? null : TimeSpan.FromMilliseconds(r.GetInt64(12))), [.. args]);
             // Come in Esplora file: IMG_9 viene prima di IMG_10.
             if (filter.Sort == PhotoSort.Name) return [.. photos.OrderBy(p => Path.GetFileName(p.RelativePath), NameOrder)];
             return photos;
@@ -146,20 +149,39 @@ public sealed partial class LibraryDatabase
     }
 
     /// <summary>I file messi nel Cestino da LUMEN escono subito dalla libreria. Se tornano ritrovano preferito, album e tag.</summary>
-    public void MarkDeleted(IEnumerable<long> fileIds, DateTime now) => Each("UPDATE files SET missing=1, deleted_at=$t WHERE id=$x", fileIds, ("$t", now.Ticks));
+    public void MarkDeleted(IEnumerable<long> fileIds, DateTime now)
+    {
+        Each("UPDATE files SET missing=1, deleted_at=$t WHERE id=$x", fileIds, ("$t", now.Ticks));
+        lock (_gate) Pair();
+    }
+
+    /// <summary>Le parti in movimento delle Live Photo che stanno accanto a questi file: nel Cestino ci vanno insieme.</summary>
+    public IReadOnlyList<PhotoFile> Motions(IEnumerable<long> fileIds)
+    {
+        lock (_gate)
+            return [.. fileIds.SelectMany(id => Query($"""
+                SELECT f.id, f.folder_id, d.path, f.path, f.cloud_only FROM files s JOIN files f ON {Companion} JOIN folders d ON d.id=f.folder_id
+                WHERE s.id=$id AND f.motion=1 AND f.missing=0
+                """, r => new PhotoFile(r.GetInt64(0), r.GetInt64(1), r.GetString(2), r.GetString(3), r.GetBoolean(4)), ("$id", id)))];
+    }
 
     /// <summary>File tornati al loro posto dal Cestino.</summary>
-    public void MarkRestored(IEnumerable<long> fileIds) => Each("UPDATE files SET missing=0, deleted_at=NULL WHERE id=$x", fileIds);
+    public void MarkRestored(IEnumerable<long> fileIds)
+    {
+        Each("UPDATE files SET missing=0, deleted_at=NULL WHERE id=$x", fileIds);
+        lock (_gate) Pair();
+    }
 
     /// <summary>I file eliminati da LUMEN e non ancora tornati. Se sono ancora nel Cestino lo sa solo Windows.</summary>
     public IReadOnlyList<DeletedFile> Deleted()
     {
         lock (_gate)
             return Query($"""
-                SELECT f.id, d.path, f.path, p.fingerprint, p.rotation, {Wide}, {Tall}, p.edit
+                SELECT f.id, d.path, f.path, p.fingerprint, p.rotation, {Wide}, {Tall}, p.edit,
+                    iif(f.motion=1, (SELECT s.id FROM files s WHERE {Companion} AND s.deleted_at=f.deleted_at), NULL)
                 FROM files f JOIN photos p ON p.id=f.photo_id JOIN folders d ON d.id=f.folder_id
                 WHERE f.missing=1 AND f.deleted_at IS NOT NULL ORDER BY f.deleted_at DESC, f.id
-                """, r => new DeletedFile(r.GetInt64(0), Path.Combine(r.GetString(1), r.GetString(2)), Picture(r, 3, 7), r.GetInt32(4), r.GetInt32(5), r.GetInt32(6)));
+                """, r => new DeletedFile(r.GetInt64(0), Path.Combine(r.GetString(1), r.GetString(2)), Picture(r, 3, 7), r.GetInt32(4), r.GetInt32(5), r.GetInt32(6), r.IsDBNull(8) ? null : r.GetInt64(8)));
     }
 
     /// <summary>Per ogni file visibile, la cartella in cui si trova.</summary>
@@ -174,9 +196,11 @@ public sealed partial class LibraryDatabase
     {
         lock (_gate)
             return Query($"""
-                SELECT count(*), coalesce(sum(p.favorite), 0), coalesce(sum(p.added_at >= $since), 0) FROM photos p
+                SELECT count(*), coalesce(sum(p.favorite), 0), coalesce(sum(p.added_at >= $since), 0),
+                    EXISTS (SELECT 1 FROM files f WHERE {Live} AND ({IsVideo}))
+                FROM photos p
                 WHERE EXISTS (SELECT 1 FROM files f WHERE f.photo_id=p.id AND {Live})
-                """, r => new LibraryCounts(r.GetInt32(0), r.GetInt32(1), r.GetInt32(2)), ("$since", recentSince.Ticks))[0];
+                """, r => new LibraryCounts(r.GetInt32(0), r.GetInt32(1), r.GetInt32(2), r.GetBoolean(3)), ("$since", recentSince.Ticks))[0];
     }
 
     public void SetFavorite(long id, bool favorite) => SetFavorite([id], favorite);

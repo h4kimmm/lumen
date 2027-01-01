@@ -181,7 +181,7 @@ public sealed class ImportDialog
         _summary.Text = _items.Count == 0 ? "" : Texts.Format("ImportSummary", Texts.Number(chosen), Texts.Number(_items.Count), Texts.Number(known));
         _all.Visibility = _items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         _all.Content = Texts.Get(chosen < _items.Count ? "SelectAll" : known > 0 ? "SelectNew" : "SelectAll");
-        _dialog.PrimaryButtonText = chosen == 0 ? Texts.Get("ImportAction") : Texts.Format("ImportCount", Texts.Photos(chosen));
+        _dialog.PrimaryButtonText = chosen == 0 ? Texts.Get("ImportAction") : Texts.Format("ImportCount", Texts.Photos(_grid.SelectedRanges.SelectMany(r => Enumerable.Range(r.FirstIndex, (int)r.Length)).Select(i => _items[i].Name)));
         _dialog.IsPrimaryButtonEnabled = chosen > 0 && _importing is null;
     }
 

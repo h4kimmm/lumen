@@ -9,7 +9,7 @@ using Windows.Graphics.Imaging;
 
 namespace Lumen.App.Services;
 
-/// <summary>Legge i pixel di una foto: i RAW con LibRaw, il resto con i decodificatori di Windows, compresi quelli HEIC quando le estensioni sono installate.</summary>
+/// <summary>Legge i pixel di una foto: i RAW con LibRaw, i fotogrammi dei video e il resto con i decodificatori di Windows, compresi quelli HEIC quando le estensioni sono installate.</summary>
 public static class PhotoPixels
 {
     /// <param name="Width">Larghezza della foto intera, anche quando i pixel letti sono meno.</param>
@@ -21,6 +21,12 @@ public static class PhotoPixels
     {
         ct.ThrowIfCancellationRequested();
         if (PhotoFormats.IsRaw(path)) return await Task.Run(() => ReadRaw(path, scaleFor, ct), ct).ConfigureAwait(false);
+        if (PhotoFormats.IsVideo(path))
+        {
+            // Di un video basta un fotogramma, alla misura delle anteprime: ruotato è già, e per vederlo bene si riproduce.
+            var frame = await WindowsVideo.FrameAsync(path, 640, ct).ConfigureAwait(false);
+            return new(frame, frame.Width, frame.Height);
+        }
         await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         // Mai passare "ct" a queste due chiamate: GetPixelDataAsync, se annullata mentre finisce, fa cadere tutto il programma
         // (accesso non valido in Windows.Graphics.dll). Si lasciano finire e si scarta il risultato.

@@ -1,6 +1,7 @@
 using Lumen.App.Services;
 using Lumen.Core.Data;
 using Lumen.Core.Editing;
+using Lumen.Core.Imaging;
 using Lumen.Core.Layout;
 using Lumen.Core.Thumbnails;
 using Microsoft.UI.Xaml;
@@ -16,7 +17,7 @@ using Windows.UI.ViewManagement;
 namespace Lumen.App.Controls;
 
 /// <summary>
-/// Una foto alla volta, a tutta finestra. Mostra subito l'anteprima, poi la foto alla misura dello schermo,
+/// Una foto o un video alla volta, a tutta finestra. Mostra subito l'anteprima, poi la foto alla misura dello schermo,
 /// e la legge per intero solo quando la si ingrandisce.
 /// </summary>
 public sealed partial class ViewerView : UserControl
@@ -28,7 +29,7 @@ public sealed partial class ViewerView : UserControl
     private readonly CompositeTransform _transform = new();
     private readonly Canvas _stage = new() { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
     private readonly Grid _bar = new() { Height = 56, ColumnSpacing = 4, Padding = new Thickness(10, 0, CaptionButtons, 0), ColumnDefinitions = { new() { Width = GridLength.Auto }, new(), new() { Width = GridLength.Auto } } };
-    private readonly Grid _foot = new() { Height = 44, ColumnSpacing = 10, Padding = new Thickness(22, 0, 12, 0), ColumnDefinitions = { new(), new() { Width = GridLength.Auto }, new() { Width = GridLength.Auto }, new() { Width = GridLength.Auto } } };
+    private readonly Grid _foot = new() { Height = 44, ColumnSpacing = 10, Padding = new Thickness(22, 0, 12, 0), ColumnDefinitions = { new() { Width = GridLength.Auto }, new(), new() { Width = GridLength.Auto }, new() { Width = GridLength.Auto }, new() { Width = GridLength.Auto } } };
     private readonly Border _barScrim = new() { Style = Styled("ViewerScrim"), Opacity = 0 }, _footScrim = new() { Style = Styled("ViewerScrim"), Opacity = 0 };
     private readonly Grid _top = new(), _bottom = new(), _body = new();
     private readonly TextBlock _position = new() { Style = Styled("QuietText"), VerticalAlignment = VerticalAlignment.Center };
@@ -37,7 +38,14 @@ public sealed partial class ViewerView : UserControl
     private readonly DispatcherTimer _idle = new() { Interval = TimeSpan.FromSeconds(2.5) };
     private readonly TextBlock _name = new() { Style = Styled("DayText") }, _date = new() { Style = Styled("QuietText") };
     private readonly TextBlock _message = new() { Style = Styled("QuietText"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 20) };
-    private readonly StackPanel _codecs = Codecs();
+    private readonly StackPanel _codecs = Codecs("HeicTitle", "HeicBody", ("HeifExtension", "9PMMSR1CGPWG"), ("HevcExtension", "9NMZLZ57R3T7")),
+        _videoCodecs = Codecs("VideoTitle", "VideoBody", ("HevcExtension", "9NMZLZ57R3T7"));
+    private readonly VideoPlayer _video = new() { Visibility = Visibility.Collapsed };
+    private readonly Border _still = new()
+    {
+        Width = 72, Height = 72, CornerRadius = new CornerRadius(36), Style = Styled("ViewerScrim"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        IsHitTestVisible = false, Visibility = Visibility.Collapsed, Child = new FontIcon { Glyph = "\uE768", FontSize = 28 },
+    };
     private readonly ProgressRing _ring = new() { Width = 24, Height = 24, IsActive = false, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _back, _edit, _compare, _alike, _heart, _rotate, _showInfo, _fullScreen, _previous, _next;
     private readonly FontIcon _heartIcon = new() { FontSize = 16 };
@@ -50,6 +58,7 @@ public sealed partial class ViewerView : UserControl
     private Detail _detail;
     private double _barWidth;
     private bool _syncing;
+    private readonly TextBlock _zoomLabel = new() { Text = Texts.Get("Zoom"), Style = Styled("QuietText"), VerticalAlignment = VerticalAlignment.Center };
     private Windows.Foundation.Point _pointer;
     private double _pixelWidth, _pixelHeight;
     private CancellationTokenSource _loading = new();
@@ -107,18 +116,32 @@ public sealed partial class ViewerView : UserControl
         Grid.SetColumn(tools, 2);
         _bar.Children.Add(_back); _bar.Children.Add(title); _bar.Children.Add(tools);
 
-        var zoomLabel = new TextBlock { Text = Texts.Get("Zoom"), Style = Styled("QuietText"), VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(_zoom, Texts.Get("Zoom"));
         _zoom.ValueChanged += (_, e) =>
         {
             Wake();
             if (!_syncing) Apply(Math.ZoomAt(_state, Math.ZoomFor(e.NewValue / 100), _stage.ActualWidth / 2, _stage.ActualHeight / 2));
         };
-        var footer = new FrameworkElement[] { _position, zoomLabel, _zoom, _fullScreen };
+        var footer = new FrameworkElement[] { _position, _video, _zoomLabel, _zoom, _fullScreen };
         for (var i = 0; i < footer.Length; i++) { Grid.SetColumn(footer[i], i); _foot.Children.Add(footer[i]); }
 
         _image.RenderTransform = _transform;
         _stage.Children.Add(_image);
+        _stage.Children.Add(_video.Surface);
+        _video.Surface.RenderTransform = _transform;
+        _video.PlayingChanged += ShowStill;
+        _video.Ready += () => _ring.IsActive = false;
+        _video.Failed += () =>
+        {
+            _ring.IsActive = false;
+            _still.Visibility = Visibility.Collapsed;
+            // Il primo fotogramma, se c'è, farebbe da sfondo alla spiegazione.
+            _image.Source = null;
+            var connected = Directory.Exists(Path.GetPathRoot(_pathOf(Photo!)));
+            _videoCodecs.Visibility = connected ? Visibility.Visible : Visibility.Collapsed;
+            _message.Text = connected ? "" : Texts.Get("FolderOffline");
+        };
+        _stage.Tapped += (_, _) => { if (IsVideo) _video.Toggle(); };
         _stage.ManipulationMode = ManipulationModes.TranslateX | ManipulationModes.TranslateY | ManipulationModes.Scale;
         _stage.ManipulationDelta += (_, e) =>
         {
@@ -131,16 +154,22 @@ public sealed partial class ViewerView : UserControl
             Apply(Math.ZoomAt(_state, _state.Zoom * System.Math.Pow(Step, point.Properties.MouseWheelDelta / 120.0), point.Position.X, point.Position.Y));
             e.Handled = true;
         };
-        _stage.DoubleTapped += (_, e) => { var at = e.GetPosition(_stage); Apply(Math.Toggle(_state, at.X, at.Y)); };
+        _stage.DoubleTapped += (_, e) =>
+        {
+            if (!IsVideo) { var at = e.GetPosition(_stage); Apply(Math.Toggle(_state, at.X, at.Y)); return; }
+            // Il primo dei due clic ha già fermato o avviato il video: torna com'era.
+            _video.Toggle();
+            FullScreenRequested?.Invoke();
+        };
         _stage.SizeChanged += (_, e) =>
         {
             _stage.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, e.NewSize.Width, e.NewSize.Height) };
             // Cambiata la finestra, le foto pronte hanno la misura sbagliata.
             _ready.Clear();
-            if (Photo is not null) { _detail = Detail.Thumbnail; Apply(Math.Fit()); Load(); }
+            if (Photo is not null) { _detail = Detail.Thumbnail; Apply(Math.Fit()); if (!IsVideo) Load(); }
         };
 
-        foreach (var child in new FrameworkElement[] { _stage, _ring, _message, _codecs, _previous, _next }) _body.Children.Add(child);
+        foreach (var child in new FrameworkElement[] { _stage, _still, _ring, _message, _codecs, _videoCodecs, _previous, _next }) _body.Children.Add(child);
         _top.Children.Add(_barScrim); _top.Children.Add(_bar);
         _bottom.Children.Add(_footScrim); _bottom.Children.Add(_foot);
         Grid.SetRow(_body, 1); Grid.SetRow(_info, 1); Grid.SetRow(_bottom, 2);
@@ -170,6 +199,10 @@ public sealed partial class ViewerView : UserControl
         KeyDown += OnKeyDown;
         _bar.LayoutUpdated += (_, _) => { if (IsOpen && _bar.ActualWidth != _barWidth) { _barWidth = _bar.ActualWidth; TitleBarChanged?.Invoke(); } };
     }
+
+    private bool IsVideo => Photo is { IsVideo: true };
+
+    private void ShowStill() => _still.Visibility = IsVideo && !_video.IsPlaying ? Visibility.Visible : Visibility.Collapsed;
 
     private UIElement[] Commands => [_top, _bottom, _previous, _next];
 
@@ -226,12 +259,12 @@ public sealed partial class ViewerView : UserControl
     private double PixelScale => XamlRoot?.RasterizationScale ?? 1;
 
     /// <summary>Windows legge le foto HEIC solo con due estensioni, che spesso mancano. LUMEN non può installarle: apre la loro pagina.</summary>
-    private static StackPanel Codecs()
+    private static StackPanel Codecs(string title, string body, params (string Text, string Product)[] products)
     {
         var panel = new StackPanel { Spacing = 8, MaxWidth = 420, Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        panel.Children.Add(new TextBlock { Text = Texts.Get("HeicTitle"), Style = Styled("DayText"), TextWrapping = TextWrapping.Wrap });
-        panel.Children.Add(new TextBlock { Text = Texts.Get("HeicBody"), Style = Styled("QuietText"), TextWrapping = TextWrapping.Wrap });
-        foreach (var (text, product) in new[] { ("HeifExtension", "9PMMSR1CGPWG"), ("HevcExtension", "9NMZLZ57R3T7") })
+        panel.Children.Add(new TextBlock { Text = Texts.Get(title), Style = Styled("DayText"), TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text = Texts.Get(body), Style = Styled("QuietText"), TextWrapping = TextWrapping.Wrap });
+        foreach (var (text, product) in products)
             panel.Children.Add(new HyperlinkButton { Content = Texts.Get(text), NavigateUri = new Uri("ms-windows-store://pdp/?ProductId=" + product), Padding = new Thickness(0, 4, 0, 4) });
         return panel;
     }
@@ -242,7 +275,8 @@ public sealed partial class ViewerView : UserControl
         _ready.Clear();
         Visibility = Visibility.Visible;
         UpdateLayout();
-        Show();
+        // Chi apre un video vuole vederlo; chi ci arriva con le frecce lo trova fermo, senza sorprese sonore.
+        Show(play: true);
         Focus(FocusState.Programmatic);
         Wake();
     }
@@ -259,6 +293,7 @@ public sealed partial class ViewerView : UserControl
         _idle.Stop();
         if (_info.Visibility == Visibility.Visible) ToggleInfo();
         _loading.Cancel();
+        _video.Stop();
         _ready.Clear();
         _image.Source = null;
         _photos = [];
@@ -293,7 +328,7 @@ public sealed partial class ViewerView : UserControl
                 (_pixelWidth, _pixelHeight, _detail) = (_pixelHeight, _pixelWidth, Detail.Thumbnail);
                 if ((photos[i].Rotation - current.Rotation) % 180 == 0) (_pixelWidth, _pixelHeight) = (_pixelHeight, _pixelWidth);
                 Apply(Math.Fit());
-                Load();
+                if (!IsVideo) Load();
             }
             return;
         }
@@ -319,18 +354,73 @@ public sealed partial class ViewerView : UserControl
             AutomationNotificationKind.Other, AutomationNotificationProcessing.MostRecent, _photos[index].IsOutside ? _name.Text : PhotoCell.Describe(_photos[index]), "foto");
     }
 
-    private void Show()
+    /// <summary>Lascia il file del video aperto: Windows non mette nel Cestino un file in uso.</summary>
+    /// <returns>Vero se c'era un video.</returns>
+    public bool LetGo()
+    {
+        if (!IsVideo) return false;
+        _video.Stop();
+        return true;
+    }
+
+    /// <summary>Riprende il video lasciato, se non è finito nel Cestino.</summary>
+    public void TakeBack() { if (IsOpen && IsVideo) Show(); }
+
+    private void Show(bool play = false)
     {
         var photo = Photo!;
+        _video.Stop();
         Describe();
+        ShowStill();
+        _videoCodecs.Visibility = Visibility.Collapsed;
         _message.Text = "";
         _codecs.Visibility = Visibility.Collapsed;
         _image.Source = null;
         _detail = Detail.Thumbnail;
         (_pixelWidth, _pixelHeight) = (photo.Width, photo.Height);
         Apply(Math.Fit());
-        Load();
+        if (photo.IsVideo) LoadVideo(photo, play); else Load();
     }
+
+    private async void LoadVideo(PhotoItem video, bool play)
+    {
+        _loading.Cancel();
+        _loading = new CancellationTokenSource();
+        var ct = _loading.Token;
+        var path = _pathOf(video);
+        try
+        {
+            if (video.Picture is not null && _thumbnails!.PathFor(video.Picture) is var small && File.Exists(small)) _image.Source = new BitmapImage(new Uri(small));
+            _ring.IsActive = _image.Source is null;
+            var length = video.Duration;
+            if (_pixelWidth <= 0 || length is null)
+            {
+                // Di un video fuori dalla libreria, o rimasto nel cloud, non si sa ancora nulla.
+                var found = await Task.Run(() =>
+                {
+                    using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    return MetadataReader.Read(file, path, default, () => WindowsVideo.Details(path));
+                });
+                if (ct.IsCancellationRequested) return;
+                length = found.Duration;
+                if (_pixelWidth <= 0) (_pixelWidth, _pixelHeight) = video.Rotation % 180 == 0 ? (found.Width, found.Height) : (found.Height, found.Width);
+                if (_pixelWidth <= 0) (_pixelWidth, _pixelHeight) = (1280, 720);
+                Apply(Math.Fit());
+            }
+            _video.Open(path, length, play);
+        }
+        catch (Exception e)
+        {
+            if (e is not (IOException or UnauthorizedAccessException)) Log.Write(e);
+            if (ct.IsCancellationRequested) return;
+            _ring.IsActive = false;
+            _still.Visibility = Visibility.Collapsed;
+            _message.Text = Texts.Get(Directory.Exists(Path.GetPathRoot(path)) ? "PhotoUnreadable" : "FolderOffline");
+        }
+    }
+
+    /// <summary>I video non si confrontano.</summary>
+    private bool CanCompare => Photo is { IsOutside: false, IsVideo: false } && _photos.Where(p => !p.IsVideo).Skip(1).Any();
 
     private void Describe()
     {
@@ -338,8 +428,11 @@ public sealed partial class ViewerView : UserControl
         _name.Text = Path.GetFileName(photo.RelativePath);
         _date.Text = photo.IsOutside ? Texts.Get("OutsideLibrary") : Texts.Moment(photo.TakenAt);
         // Fuori dalla libreria la foto si guarda soltanto.
-        _edit.Visibility = _heart.Visibility = _rotate.Visibility = photo.IsOutside ? Visibility.Collapsed : Visibility.Visible;
-        _compare.Visibility = photo.IsOutside || _photos.Count < 2 ? Visibility.Collapsed : Visibility.Visible;
+        _heart.Visibility = _rotate.Visibility = photo.IsOutside ? Visibility.Collapsed : Visibility.Visible;
+        _edit.Visibility = photo.IsOutside || photo.IsVideo ? Visibility.Collapsed : Visibility.Visible;
+        _video.Visibility = photo.IsVideo ? Visibility.Visible : Visibility.Collapsed;
+        _zoom.Visibility = _zoomLabel.Visibility = photo.IsVideo ? Visibility.Collapsed : Visibility.Visible;
+        _compare.Visibility = CanCompare ? Visibility.Visible : Visibility.Collapsed;
         _alike.Visibility = photo.IsOutside || !CanFindAlike ? Visibility.Collapsed : Visibility.Visible;
         _heartIcon.Glyph = photo.IsFavorite ? "\uEB52" : "\uEB51";
         Named(_heart, Texts.Get(photo.IsFavorite ? "RemoveFavorite" : "AddFavorite"));
@@ -354,7 +447,7 @@ public sealed partial class ViewerView : UserControl
         _state = state;
         var math = Math;
         var turn = Photo?.Rotation ?? 0;
-        (_image.Width, _image.Height) = turn % 180 == 0 ? (math.ImageWidth, math.ImageHeight) : (math.ImageHeight, math.ImageWidth);
+        (_image.Width, _image.Height) = (_video.Surface.Width, _video.Surface.Height) = turn % 180 == 0 ? (math.ImageWidth, math.ImageHeight) : (math.ImageHeight, math.ImageWidth);
         _transform.ScaleX = _transform.ScaleY = state.Zoom;
         _transform.Rotation = turn;
         // La rotazione avviene attorno all'angolo in alto a sinistra: si riporta la foto nel suo riquadro.
@@ -396,7 +489,7 @@ public sealed partial class ViewerView : UserControl
             Apply(_state);
             shown();
 
-            var near = new[] { _index + 1, _index - 1 }.Where(i => i >= 0 && i < _photos.Count).Select(i => _photos[i]).Where(p => !p.IsCloudOnly).ToList();
+            var near = new[] { _index + 1, _index - 1 }.Where(i => i >= 0 && i < _photos.Count).Select(i => _photos[i]).Where(p => !p.IsCloudOnly && !p.IsVideo).ToList();
             foreach (var id in _ready.Keys.Where(id => id != photo.Id && near.All(p => p.Id != id)).ToList()) _ready.Remove(id);
             foreach (var other in near) _ = Ready(other);
         }
@@ -428,11 +521,17 @@ public sealed partial class ViewerView : UserControl
     private Task<BitmapSource?> ReadAsync(string path, PhotoItem photo, bool whole = false) =>
         PhotoPixels.OpenAsync(path, photo, _stage.ActualWidth * PixelScale, _stage.ActualHeight * PixelScale, whole);
 
+    private static bool IsControlDown => Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+
     private void OnKeyDown(object sender, KeyRoutedEventArgs e)
     {
         var (x, y) = (_stage.ActualWidth / 2, _stage.ActualHeight / 2);
         switch (e.Key)
         {
+            case VirtualKey.Space when IsVideo: _video.Toggle(); break;
+            case VirtualKey.M when IsVideo: _video.ToggleSound(); break;
+            case VirtualKey.Left when IsVideo && IsControlDown: _video.Move(-VideoPlayer.Jump); break;
+            case VirtualKey.Right when IsVideo && IsControlDown: _video.Move(VideoPlayer.Jump); break;
             case VirtualKey.Left: Go(_index - 1); break;
             case VirtualKey.Right: Go(_index + 1); break;
             case VirtualKey.Home: Go(0); break;
@@ -441,8 +540,8 @@ public sealed partial class ViewerView : UserControl
             case VirtualKey.F11: FullScreenRequested?.Invoke(); break;
             case VirtualKey.F when Photo is { IsOutside: false } photo: FavoriteToggled?.Invoke(photo); break;
             case VirtualKey.R when Photo is { IsOutside: false } photo: RotateRequested?.Invoke(photo); break;
-            case VirtualKey.E when Photo is { IsOutside: false } photo: EditRequested?.Invoke(photo); break;
-            case VirtualKey.C when Photo is { IsOutside: false } && _photos.Count > 1: CompareRequested?.Invoke(_photos, _index); break;
+            case VirtualKey.E when Photo is { IsOutside: false, IsVideo: false } photo: EditRequested?.Invoke(photo); break;
+            case VirtualKey.C when CanCompare: CompareRequested?.Invoke(_photos, _index); break;
             case VirtualKey.S when CanFindAlike && Photo is { IsOutside: false } photo: AlikeRequested?.Invoke(photo); break;
             case VirtualKey.Delete when Photo is { IsOutside: false } photo: DeleteRequested?.Invoke(photo); break;
             case VirtualKey.I: ToggleInfo(); break;

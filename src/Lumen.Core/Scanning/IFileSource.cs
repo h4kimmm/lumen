@@ -53,6 +53,11 @@ public static class PhotoFormats
     ];
     private static readonly HashSet<string> RawExtensions = new(Raw, StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>I video che Windows sa riprodurre da solo.</summary>
+    public static readonly IReadOnlyList<string> Video = [".mp4", ".m4v", ".mov", ".3gp", ".3g2", ".avi", ".wmv", ".mkv", ".mts", ".m2ts"];
+    private static readonly HashSet<string> VideoExtensions = new(Video, StringComparer.OrdinalIgnoreCase);
+
+    public static bool IsVideo(string fileName) => VideoExtensions.Contains(Path.GetExtension(fileName));
     public static bool IsRaw(string fileName) => RawExtensions.Contains(Path.GetExtension(fileName));
-    public static bool IsSupported(string fileName) => Extensions.Contains(Path.GetExtension(fileName)) || IsRaw(fileName);
+    public static bool IsSupported(string fileName) => Extensions.Contains(Path.GetExtension(fileName)) || IsRaw(fileName) || IsVideo(fileName);
 }

@@ -36,7 +36,23 @@ public static class Texts
         var other => PhotoFormats.IsRaw(path) ? "RAW " + other : other,
     };
     public static string Number(int value) => value.ToString("N0", Italian);
-    public static string Photos(int count) => count == 1 ? Get("PhotoCountOne") : Format("PhotoCountMany", Number(count));
+    /// <summary>Se nella libreria ci sono video: allora un conteggio senza altri dettagli parla di elementi, non di foto.</summary>
+    public static bool HasVideos { get; set; }
+    public static string Photos(int count) => HasVideos ? One(count, "ItemCount") : One(count, "PhotoCount");
+    /// <summary>"12 foto", "1 video" o "12 foto e 1 video".</summary>
+    public static string Photos(int photos, int videos) => videos == 0 ? One(photos, "PhotoCount")
+        : photos == 0 ? One(videos, "VideoCount") : Format("PhotosAndVideos", One(photos, "PhotoCount"), One(videos, "VideoCount"));
+    public static string Photos(IEnumerable<string> names)
+    {
+        var (all, videos) = (0, 0);
+        foreach (var name in names) { all++; if (PhotoFormats.IsVideo(name)) videos++; }
+        return Photos(all - videos, videos);
+    }
+    public static string Photos(IEnumerable<Lumen.Core.Data.PhotoItem> photos) => Photos(photos.Select(p => p.RelativePath));
+    private static string One(int count, string key) => count == 1 ? Get(key + "One") : Format(key + "Many", Number(count));
+
+    /// <summary>"0:07", "12:30" o "1:02:30".</summary>
+    public static string Length(TimeSpan time) => time.ToString(time.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss", CultureInfo.InvariantCulture);
 
     public static string Analysed(PhotoAnalysis analysis) => Format(analysis.IsPaused ? "AnalysedPaused" : "Analysed", Number(analysis.Progress.Done), Number(analysis.Progress.Total));
 

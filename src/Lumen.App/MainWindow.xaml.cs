@@ -79,7 +79,7 @@ public sealed partial class MainWindow : Window
         Root.Loaded += (_, _) => Gallery.Focus(FocusState.Programmatic);
         ShowInspector();
         Timeline.Navigate += offset => Gallery.ScrollTo(offset);
-        Closed += (_, _) => { _closed = true; _library?.Dispose(); };
+        Closed += (_, _) => { _closed = true; Viewer.LetGo(); _library?.Dispose(); };
 
         try
         {
@@ -177,6 +177,7 @@ public sealed partial class MainWindow : Window
     {
         _sidebarChanged = false;
         _sidebar = await _library!.LoadSidebarAsync();
+        Texts.HasVideos = _sidebar.Counts.HasVideos;
         Sidebar.Show(_sidebar, _library.Thumbnails);
         return _sidebar;
     }
@@ -318,7 +319,7 @@ public sealed partial class MainWindow : Window
     private void ShowCount()
     {
         var (all, chosen) = (Gallery.Photos.Count, Gallery.Chosen.Count);
-        Count.Text = all == 0 ? "" : _found is { IsRanked: true } ? Recognized(_found) : _also.Count > 0 ? Texts.Format("Filtered", Texts.Photos(all)) : Texts.Photos(all);
+        Count.Text = all == 0 ? "" : _found is { IsRanked: true } ? Recognized(_found) : _also.Count > 0 ? Texts.Format("Filtered", Texts.Photos(Gallery.Photos)) : Texts.Photos(Gallery.Photos);
         ChosenCount.Text = chosen == 0 ? "" : Texts.Chosen(chosen);
     }
 

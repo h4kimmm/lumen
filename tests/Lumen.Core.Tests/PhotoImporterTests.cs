@@ -32,7 +32,7 @@ public sealed class PhotoImporterTests : IDisposable
     [Fact]
     public void Lists_photos_in_every_folder_and_marks_known_ones()
     {
-        Put("DCIM/a.jpg", "a"); Put("DCIM/100/b.jpg", "b"); Put("DCIM/video.mp4", "v"); Put("vuota.jpg", "");
+        Put("DCIM/a.jpg", "a"); Put("DCIM/100/b.jpg", "b"); Put("DCIM/note.txt", "v"); Put("vuota.jpg", "");
         var known = List().Single(i => i.Name == "a.jpg").Fingerprint!;
         Assert.Equal([("a.jpg", true), ("b.jpg", false)], List(known).Select(i => (i.Name, i.Known)).Order());
     }

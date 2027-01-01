@@ -106,7 +106,7 @@ public sealed class LibraryService : IDisposable
                 IsScanning = true;
                 Notify();
                 Watch();
-                var result = new LibraryScanner(new DiskFileSource()).Scan(_db.Folders(), _db.KnownFiles(), changes =>
+                var result = new LibraryScanner(new DiskFileSource(), videoDetails: WindowsVideo.Details).Scan(_db.Folders(), _db.KnownFiles(), changes =>
                 {
                     _db.Apply(changes);
                     if (Environment.TickCount64 - _lastRefresh > Refresh.TotalMilliseconds) Notify();

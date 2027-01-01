@@ -1,5 +1,6 @@
 using Lumen.Core.Editing;
 using Lumen.Core.Imaging;
+using Lumen.Core.Scanning;
 using Lumen.Core.Search;
 
 namespace Lumen.Core.Data;
@@ -15,11 +16,13 @@ public sealed record LibraryFolder(long Id, string Path, IReadOnlySet<string>? P
 /// </summary>
 public sealed record PhotoItem(
     long Id, long FolderId, string RelativePath, string? Fingerprint,
-    DateTime TakenAt, int Width, int Height, bool IsFavorite, bool IsCloudOnly, int Copies = 1, int Rotation = 0, PhotoEdit? Edit = null)
+    DateTime TakenAt, int Width, int Height, bool IsFavorite, bool IsCloudOnly, int Copies = 1, int Rotation = 0, PhotoEdit? Edit = null,
+    TimeSpan? Duration = null)
 {
     /// <summary>La "cartella" di una foto aperta da Esplora file che non fa parte della libreria: il percorso è quello completo.</summary>
     public const long Outside = 0;
 
+    public bool IsVideo => PhotoFormats.IsVideo(RelativePath);
     public bool IsOutside => FolderId == Outside;
 
     /// <summary>Il nome dell'anteprima: cambia con il contenuto del file e con i ritocchi.</summary>
@@ -35,11 +38,12 @@ public sealed record PhotoFile(long Id, long FolderId, string FolderPath, string
 }
 
 /// <summary>Un file che LUMEN ha messo nel Cestino, con ciò che serve a mostrarlo.</summary>
-public sealed record DeletedFile(long Id, string FullPath, string? Picture, int Rotation, int Width, int Height);
+/// <param name="MotionOf">La foto di cui è la parte in movimento, se sono finite nel Cestino insieme.</param>
+public sealed record DeletedFile(long Id, string FullPath, string? Picture, int Rotation, int Width, int Height, long? MotionOf = null);
 
 /// <param name="Cover">Anteprima della foto più recente.</param>
 public sealed record Album(long Id, string Name, int Count, string? Cover = null, int CoverRotation = 0, AlbumRules? Rules = null);
-public sealed record LibraryCounts(int All, int Favorites, int Recent);
+public sealed record LibraryCounts(int All, int Favorites, int Recent, bool HasVideos = false);
 public sealed record Category(long Id, string Name);
 
 /// <param name="Color">Indice nella tavolozza dell'interfaccia, che cambia tra tema chiaro e scuro.</param>

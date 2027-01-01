@@ -77,7 +77,7 @@ public sealed class DeviceSource(PhotoImportSource source) : ImportSource
         _items.Clear();
         _session?.Dispose();
         _session = source.CreateImportSession();
-        _found = await _session.FindItemsAsync(PhotoImportContentTypeFilter.OnlyImages, PhotoImportItemSelectionMode.SelectNone).AsTask(ct, new Progress<uint>(n => progress.Report((int)n)));
+        _found = await _session.FindItemsAsync(PhotoImportContentTypeFilter.ImagesAndVideos, PhotoImportItemSelectionMode.SelectNone).AsTask(ct, new Progress<uint>(n => progress.Report((int)n)));
         if (!_found.HasSucceeded) throw new IOException($"{Name} non risponde.");
         var known = await Task.Run(() => library.Data.Present().Files, ct);
         var list = new List<ImportItem>();
@@ -119,15 +119,16 @@ public sealed class DeviceSource(PhotoImportSource source) : ImportSource
 
             var arrived = new List<(ImportItem Item, ImportItem File)>();
             foreach (var item in items)
-                if (_items[item.Key].ImportedFileNames is { } names && names.Select(n => Path.Combine(staging, n)).FirstOrDefault(f => PhotoFormats.IsSupported(f) && File.Exists(f)) is { } file
-                    && new FileInfo(file).Length == item.Size)
+                if (_items[item.Key].ImportedFileNames is { } names && names.Select(n => Path.Combine(staging, n))
+                    // Con una Live Photo arriva anche il suo video: il file chiesto è quello della misura giusta.
+                    .FirstOrDefault(f => PhotoFormats.IsSupported(f) && File.Exists(f) && new FileInfo(f).Length == item.Size) is { } file)
                     arrived.Add((item, item with { Key = file }));
             var outcome = await Task.Run(() => PhotoImporter.Import(arrived.Select(a => a.File), directoryOf, move: true, null, ct));
             var failed = items.Count - outcome.Imported;
             if (!move) return outcome with { Kept = 0, Failed = failed };
 
             // Windows toglie dal telefono tutto ciò che ha consegnato, senza eccezioni: se manca qualcosa, o se con le foto
-            // sono arrivati video o file collegati, gli originali restano dove sono.
+            // sono arrivati file collegati che non erano nell'elenco, gli originali restano dove sono.
             var complete = result.HasSucceeded && failed == 0 && result.TotalCount == (uint)items.Count;
             var removed = complete && (await result.DeleteImportedItemsFromSourceAsync().AsTask(CancellationToken.None)) is { HasSucceeded: true };
             return outcome with { Kept = removed ? 0 : outcome.Imported, Failed = failed };

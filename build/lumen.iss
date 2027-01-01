@@ -1,6 +1,6 @@
 ; Installer per utente: non chiede diritti di amministratore.
 #ifndef Versione
-  #define Versione "0.7.0"
+  #define Versione "0.8.0"
 #endif
 [Setup]
 AppId={{7D2B6E0B-3C0B-4B0E-9C39-6E1B5C5B8A41}
@@ -40,7 +40,7 @@ Root: HKCU; Subkey: "Software\Classes\LUMEN.Foto\shell\open\command"; ValueType:
 Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "LUMEN"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\shell\open\command"; ValueType: string; ValueData: """{app}\Lumen.exe"" ""%1"""
 Root: HKCU; Subkey: "Software\Lumen\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "LUMEN"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Lumen\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Guarda e organizza le tue foto"
+Root: HKCU; Subkey: "Software\Lumen\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Guarda e organizza le tue foto e i tuoi video"
 Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "LUMEN"; ValueData: "Software\Lumen\Capabilities"; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\Classes\.jpg\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".jpg"; ValueData: ""
@@ -135,5 +135,38 @@ Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: s
 Root: HKCU; Subkey: "Software\Classes\.mos\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Foto"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".mos"; ValueData: ""
 Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mos"; ValueData: "LUMEN.Foto"
+Root: HKCU; Subkey: "Software\Classes\LUMEN.Video"; ValueType: string; ValueData: "Video"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\LUMEN.Video\DefaultIcon"; ValueType: string; ValueData: "{app}\Lumen.exe,0"
+Root: HKCU; Subkey: "Software\Classes\LUMEN.Video\shell\open\command"; ValueType: string; ValueData: """{app}\Lumen.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Classes\.mp4\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".mp4"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mp4"; ValueData: "LUMEN.Video"
+Root: HKCU; Subkey: "Software\Classes\.m4v\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".m4v"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".m4v"; ValueData: "LUMEN.Video"
+Root: HKCU; Subkey: "Software\Classes\.mov\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".mov"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mov"; ValueData: "LUMEN.Video"
+Root: HKCU; Subkey: "Software\Classes\.3gp\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".3gp"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".3gp"; ValueData: "LUMEN.Video"
+Root: HKCU; Subkey: "Software\Classes\.3g2\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".3g2"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".3g2"; ValueData: "LUMEN.Video"
+Root: HKCU; Subkey: "Software\Classes\.avi\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".avi"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".avi"; ValueData: "LUMEN.Video"
+Root: HKCU; Subkey: "Software\Classes\.wmv\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".wmv"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".wmv"; ValueData: "LUMEN.Video"
+Root: HKCU; Subkey: "Software\Classes\.mkv\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".mkv"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mkv"; ValueData: "LUMEN.Video"
+Root: HKCU; Subkey: "Software\Classes\.mts\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".mts"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mts"; ValueData: "LUMEN.Video"
+Root: HKCU; Subkey: "Software\Classes\.m2ts\OpenWithProgids"; ValueType: string; ValueName: "LUMEN.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\Lumen.exe\SupportedTypes"; ValueType: string; ValueName: ".m2ts"; ValueData: ""
+Root: HKCU; Subkey: "Software\Lumen\Capabilities\FileAssociations"; ValueType: string; ValueName: ".m2ts"; ValueData: "LUMEN.Video"
 [Run]
 Filename: "{app}\Lumen.exe"; Description: "{cm:LaunchProgram,LUMEN}"; Flags: nowait postinstall skipifsilent

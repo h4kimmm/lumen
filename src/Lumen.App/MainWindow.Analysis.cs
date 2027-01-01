@@ -54,7 +54,7 @@ public sealed partial class MainWindow
     private string Recognized(PhotoList found)
     {
         if (_search.Length == 0) return found.Seen switch { 0 => Texts.Get("AlikeNone"), 1 => Texts.Get("AlikeOne"), var many => Texts.Format("AlikeMany", Texts.Number(many)) };
-        var all = Texts.Photos(found.Photos.Count);
+        var all = Texts.Photos(found.Photos);
         return found.Seen == found.Photos.Count ? Texts.Format("SeenAll", all) : Texts.Format("SeenSome", all, Texts.Number(found.Seen));
     }
 

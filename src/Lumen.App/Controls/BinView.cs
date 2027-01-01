@@ -42,7 +42,7 @@ public sealed partial class BinView : UserControl
 
     private void Count()
     {
-        var text = Texts.Format("InBin", Texts.Photos(_items.Count));
+        var text = Texts.Format("InBin", Texts.Photos(_items.Select(i => i.File.FullPath)));
         _status.Text = _grid.SelectedItems.Count == 0 ? text : $"{text}, {Texts.Chosen(_grid.SelectedItems.Count)}";
     }
 

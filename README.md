@@ -12,6 +12,8 @@ La ricerca per contenuto usa SigLIP 2 (Google, licenza Apache 2.0). I file del m
 
 I RAW si leggono con LibRaw 0.22.3, più un piccolo ponte in `native/lumen-raw`. `build/prepara-raw.ps1` crea `raw/lumen-raw.dll` su Windows; su Linux, per le prove, `native/lumen-raw/costruisci.sh <LibRaw> raw`. Finché basta si mostra l'anteprima della fotocamera; oltre, LUMEN sviluppa il RAW e ne porta i toni su quelli dell'anteprima.
 
+I video si riproducono con i componenti di Windows, quindi con gli stessi formati: per l'HEVC serve l'estensione di Microsoft Store. Data, durata, misure e luogo li legge LUMEN dal file (`VideoFile`), e chiede a Windows solo ciò che manca. Una Live Photo dell'iPhone è una foto sola: il suo `.MOV` si nasconde finché la foto gli sta accanto. I video in `tests/video` sono generati con ffmpeg.
+
 Misure e prove: `docs/prestazioni.md`.
 
 Specifica: https://claude.ai/artifact/2PJN46XZTW5pmpN1A927iu
