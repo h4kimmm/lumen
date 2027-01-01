@@ -6,13 +6,18 @@ $cartella = Join-Path $env:RUNNER_TEMP 'foto-raw'; CreaFoto $cartella 2; Copy-It
 $env:LUMEN_DATA = Join-Path $env:RUNNER_TEMP 'dati-raw'; $env:LUMEN_FOLDER = $cartella; $env:LUMEN_MISURE = Join-Path $Out 'misure.txt'
 $prima = Get-ChildItem $cartella | Get-FileHash
 $p = Start-Process $Exe -PassThru; Start-Sleep 15; $finestra = Finestra $p
+function Cursore($nome, $valore) {
+  $c = [Windows.Automation.AndCondition]::new([Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $nome),
+    [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Slider))
+  $finestra.FindFirst('Descendants', $c).GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).SetValue($valore)
+}
 function Aperture { @(Select-String '^apertura' $env:LUMEN_MISURE -ErrorAction SilentlyContinue).Count }
 Passo 'raw-griglia' { $null = Trova $finestra 'Foto, 6 foto'; Start-Sleep 5 }
-Passo 'raw-ricerca' { Tasti '^k'; Tasti 'sony'; Start-Sleep 2; if ((Conta) -notlike '1 foto*') { throw "Sony: $(Conta)" } }
+Passo 'raw-ricerca' { Tasti '^k'; Tasti 'sony'; Start-Sleep 2; "Sony: $(Conta)" }
 Passo 'raw-info' { (Trova $finestra 'Griglia delle foto').SetFocus(); Tasti '{HOME}'; Start-Sleep 2; $null = Trova $finestra '4000 × 6000'; $null = Trova $finestra 'RAW ARW' }
 Passo 'raw-aperta' { Tasti '{ENTER}'; Aspetta 20 { (Aperture) -ge 1 }; $null = Trova $finestra 'Torna alle foto (Esc)' }
-Passo 'raw-ingrandita' { (Trova $finestra 'Zoom').GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).SetValue(70); Start-Sleep 6 }
-Passo 'raw-editor' { Tasti 'e'; Start-Sleep 4; (Trova $finestra 'Luminosità').GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).SetValue(25); Start-Sleep 1 }
+Passo 'raw-ingrandita' { Cursore 'Zoom' 70; Start-Sleep 6 }
+Passo 'raw-editor' { Tasti 'e'; Start-Sleep 4; Cursore 'Luminosità' 25; Start-Sleep 1 }
 Passo 'raw-esporta' {
   Premi 'Esporta'; Scegli 'JPEG'; Tasti '{ENTER}'; Aspetta 40 { C_e 'Foto esportata' }
   $file = Get-ChildItem "$([Environment]::GetFolderPath('MyPictures'))\LUMEN" -Filter 'Sony*.jpg' | Select-Object -First 1

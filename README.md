@@ -10,6 +10,8 @@ L'app si compila solo su Windows: `dotnet build src/Lumen.App -p:Platform=x64`. 
 
 La ricerca per contenuto usa SigLIP 2 (Google, licenza Apache 2.0). I file del modello non stanno nel deposito: `python build/prepara-modello.py modello` li scarica, ne controlla l'impronta e li prepara. L'app li cerca nella sua cartella `Modello`; senza, la ricerca resta quella per parole. Per provarli: `LUMEN_MODELLO=<cartella> dotnet test Lumen.Tests.slnx`.
 
+I RAW si leggono con LibRaw 0.22.3, più un piccolo ponte in `native/lumen-raw`. `build/prepara-raw.ps1` crea `raw/lumen-raw.dll` su Windows; su Linux, per le prove, `native/lumen-raw/costruisci.sh <LibRaw> raw`. Finché basta si mostra l'anteprima della fotocamera; oltre, LUMEN sviluppa il RAW e ne porta i toni su quelli dell'anteprima.
+
 Misure e prove: `docs/prestazioni.md`.
 
 Specifica: https://claude.ai/artifact/2PJN46XZTW5pmpN1A927iu
