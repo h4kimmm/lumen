@@ -320,7 +320,8 @@ public sealed partial class MainWindow : Window
     {
         var (all, chosen) = (Gallery.Photos.Count, Gallery.Chosen.Count);
         Count.Text = all == 0 ? "" : _found is { IsRanked: true } ? Recognized(_found) : _also.Count > 0 ? Texts.Format("Filtered", Texts.Photos(Gallery.Photos)) : Texts.Photos(Gallery.Photos);
-        ChosenCount.Text = chosen == 0 ? "" : Texts.Chosen(chosen);
+        // Una foto sola si vede già dal suo segno.
+        ChosenCount.Text = chosen < 2 ? "" : Texts.Chosen(chosen);
     }
 
     private void OnToggleInspector(object sender, RoutedEventArgs e)

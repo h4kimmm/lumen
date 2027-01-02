@@ -171,7 +171,6 @@
   <data name="OpenDataFolder"><value>Apri la cartella dei dati</value></data>
   <data name="About"><value>Informazioni su LUMEN</value></data>
   <data name="Version"><value>Versione {0}</value></data>
-  <data name="AboutBody"><value>LUMEN funziona senza connessione e non invia le tue foto da nessuna parte.</value></data>
   <data name="Licenses"><value>Licenze dei componenti</value></data>
   <data name="HeicTitle"><value>Windows non riesce a leggere questa foto HEIC</value></data>
   <data name="HeicBody"><value>Di solito mancano due estensioni di Microsoft Store. Installale entrambe e riapri LUMEN. Quella per HEVC può essere a pagamento.</value></data>
@@ -216,7 +215,6 @@
   <data name="Copies"><value>{0} copie</value></data>
   <data name="ChangeTags"><value>Cambia i tag</value></data>
   <data name="AddTo"><value>Aggiungi a "{0}"</value></data>
-  <data name="SizeLabel.Text"><value>Grandezza</value></data>
   <data name="SizeSlider.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name"><value>Grandezza delle foto</value></data>
   <data name="AddPhotos.Text"><value>Aggiungi foto</value></data>
   <data name="AddPhotosName"><value>Aggiungi foto</value></data>

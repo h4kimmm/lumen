@@ -52,7 +52,7 @@ public sealed partial class SettingsView : UserControl
         Section("Data", Text("DataBody"), open);
 
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "";
-        Section("About", new TextBlock { Text = Texts.Format("Version", version), Style = Styled("BodyText"), IsTextSelectionEnabled = true }, Text("AboutBody"),
+        Section("About", new TextBlock { Text = Texts.Format("Version", version), Style = Styled("BodyText"), IsTextSelectionEnabled = true },
             Licenses(),
             new HyperlinkButton { Content = Texts.Get("SourceCode"), NavigateUri = new Uri("https://github.com/h4kimmm/lumen"), Padding = new Thickness(0, 4, 0, 4) });
     }

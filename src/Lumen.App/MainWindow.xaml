@@ -97,8 +97,7 @@
             <Border Grid.Row="1" Grid.ColumnSpan="3" Height="40" Style="{StaticResource FootLine}">
                 <Grid Margin="28,0,24,0">
                     <TextBlock x:Name="ChosenCount" Style="{StaticResource QuietText}" VerticalAlignment="Center" />
-                    <StackPanel x:Name="SizeChoice" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
-                        <TextBlock x:Uid="SizeLabel" Style="{StaticResource QuietText}" VerticalAlignment="Center" />
+                    <StackPanel x:Name="SizeChoice" HorizontalAlignment="Right">
                         <Slider x:Name="SizeSlider" x:Uid="SizeSlider" Width="130" Minimum="0" Maximum="3" StepFrequency="1" IsThumbToolTipEnabled="False" VerticalAlignment="Center" />
                     </StackPanel>
                 </Grid>

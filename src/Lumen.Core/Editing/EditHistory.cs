@@ -9,7 +9,7 @@ public sealed class EditHistory(EditState start)
     private readonly List<EditState> _past = [], _future = [];
     private string? _last;
 
-    public EditState Start { get; private set; } = start;
+    public EditState Start { get; } = start;
     public EditState Now { get; private set; } = start;
     public bool CanUndo => _past.Count > 0;
     public bool CanRedo => _future.Count > 0;
@@ -31,9 +31,6 @@ public sealed class EditHistory(EditState start)
 
     public void Undo() => Move(_past, _future);
     public void Redo() => Move(_future, _past);
-
-    /// <summary>Salvato: da qui in poi non c'è nulla da perdere.</summary>
-    public void MarkSaved() => Start = Now;
 
     private void Move(List<EditState> from, List<EditState> to)
     {

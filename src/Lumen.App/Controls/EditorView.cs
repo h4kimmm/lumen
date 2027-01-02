@@ -56,8 +56,6 @@ public sealed partial class EditorView : UserControl
     public bool IsChanged => _history.IsChanged;
     public PhotoItem? Photo => _photo;
     public EditState State => _history.Now;
-    /// <summary>Le misure della foto prima dei ritocchi, o null se non è ancora stata letta.</summary>
-    public (int Width, int Height)? FullSize => _loaded is { } l ? (l.Width, l.Height) : null;
     public IEnumerable<FrameworkElement> TitleBarButtons => new FrameworkElement[] { _back, _undo, _redo, _original, _reset, _export, _save };
 
     public EditorView()

@@ -72,12 +72,6 @@ public sealed class ThumbnailStore(string directory, IImageDecoder decoder, int 
         try { File.Delete(PathFor(picture)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
-    /// <summary>Dimentica i tentativi falliti, per esempio dopo l'installazione delle estensioni HEIC.</summary>
-    public void RetryFailed()
-    {
-        lock (_jobs) _failed.Clear();
-    }
-
     private async Task<string?> CreateAsync(string picture, string source, PhotoEdit? edit, string target, Job job)
     {
         var ct = job.Cancel.Token;

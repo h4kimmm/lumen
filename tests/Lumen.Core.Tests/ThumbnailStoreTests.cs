@@ -47,8 +47,6 @@ public sealed class ThumbnailStoreTests : IDisposable
         Assert.Null(await _store.GetAsync("abcd", "x"));
         Assert.Null(await _store.GetAsync("abcd", "x"));
         Assert.Equal(1, _decoder.Calls);
-        _decoder.Error = null; _store.RetryFailed();
-        Assert.NotNull(await _store.GetAsync("abcd", "x"));
     }
 
     [Fact]

@@ -29,7 +29,7 @@ public sealed partial class ViewerView : UserControl
     private readonly CompositeTransform _transform = new();
     private readonly Canvas _stage = new() { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
     private readonly Grid _bar = new() { Height = 56, ColumnSpacing = 4, Padding = new Thickness(10, 0, CaptionButtons, 0), ColumnDefinitions = { new() { Width = GridLength.Auto }, new(), new() { Width = GridLength.Auto } } };
-    private readonly Grid _foot = new() { Height = 44, ColumnSpacing = 10, Padding = new Thickness(22, 0, 12, 0), ColumnDefinitions = { new() { Width = GridLength.Auto }, new(), new() { Width = GridLength.Auto }, new() { Width = GridLength.Auto }, new() { Width = GridLength.Auto } } };
+    private readonly Grid _foot = new() { Height = 44, ColumnSpacing = 10, Padding = new Thickness(22, 0, 12, 0), ColumnDefinitions = { new() { Width = GridLength.Auto }, new(), new() { Width = GridLength.Auto }, new() { Width = GridLength.Auto } } };
     private readonly Border _barScrim = new() { Style = Styled("ViewerScrim"), Opacity = 0 }, _footScrim = new() { Style = Styled("ViewerScrim"), Opacity = 0 };
     private readonly Grid _top = new(), _bottom = new(), _body = new();
     private readonly TextBlock _position = new() { Style = Styled("QuietText"), VerticalAlignment = VerticalAlignment.Center };
@@ -58,7 +58,6 @@ public sealed partial class ViewerView : UserControl
     private Detail _detail;
     private double _barWidth;
     private bool _syncing;
-    private readonly TextBlock _zoomLabel = new() { Text = Texts.Get("Zoom"), Style = Styled("QuietText"), VerticalAlignment = VerticalAlignment.Center };
     private Windows.Foundation.Point _pointer;
     private double _pixelWidth, _pixelHeight;
     private CancellationTokenSource _loading = new();
@@ -117,12 +116,13 @@ public sealed partial class ViewerView : UserControl
         _bar.Children.Add(_back); _bar.Children.Add(title); _bar.Children.Add(tools);
 
         AutomationProperties.SetName(_zoom, Texts.Get("Zoom"));
+        ToolTipService.SetToolTip(_zoom, Texts.Get("Zoom"));
         _zoom.ValueChanged += (_, e) =>
         {
             Wake();
             if (!_syncing) Apply(Math.ZoomAt(_state, Math.ZoomFor(e.NewValue / 100), _stage.ActualWidth / 2, _stage.ActualHeight / 2));
         };
-        var footer = new FrameworkElement[] { _position, _video, _zoomLabel, _zoom, _fullScreen };
+        var footer = new FrameworkElement[] { _position, _video, _zoom, _fullScreen };
         for (var i = 0; i < footer.Length; i++) { Grid.SetColumn(footer[i], i); _foot.Children.Add(footer[i]); }
 
         _image.RenderTransform = _transform;
@@ -431,7 +431,7 @@ public sealed partial class ViewerView : UserControl
         _heart.Visibility = _rotate.Visibility = photo.IsOutside ? Visibility.Collapsed : Visibility.Visible;
         _edit.Visibility = photo.IsOutside || photo.IsVideo ? Visibility.Collapsed : Visibility.Visible;
         _video.Visibility = photo.IsVideo ? Visibility.Visible : Visibility.Collapsed;
-        _zoom.Visibility = _zoomLabel.Visibility = photo.IsVideo ? Visibility.Collapsed : Visibility.Visible;
+        _zoom.Visibility = photo.IsVideo ? Visibility.Collapsed : Visibility.Visible;
         _compare.Visibility = CanCompare ? Visibility.Visible : Visibility.Collapsed;
         _alike.Visibility = photo.IsOutside || !CanFindAlike ? Visibility.Collapsed : Visibility.Visible;
         _heartIcon.Glyph = photo.IsFavorite ? "\uEB52" : "\uEB51";

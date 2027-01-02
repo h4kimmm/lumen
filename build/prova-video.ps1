@@ -30,13 +30,15 @@ Passo 'video-griglia' {
 }
 Passo 'video-anteprime' {
   function Pronte { @(Get-ChildItem "$env:LUMEN_DATA\Anteprime" -Recurse -Filter *.jpg).Count }
-  # Tre foto e otto video: a quello in HEVC manca il codec. Ciò che esce dallo schermo smette di essere preparato, quindi si ripassa.
-  foreach ($giro in 1..4) { foreach ($t in '{HOME}', '{PGDN}', '{PGDN}', '{PGDN}', '{END}') { if ((Pronte) -lt 11) { Tasti $t; Start-Sleep 2 } } }
-  "Anteprime pronte: $(Pronte)"; Tasti '{HOME}'; Start-Sleep 1; if ((Pronte) -lt 11) { throw 'mancano le anteprime dei video' }
+  # Tre foto e otto video: a quello in HEVC manca il codec. Con le sole icone di Esplora file manca anche l'AVCHD (.mts): Windows non ne dà un fotogramma in tempo.
+  $attese = if ($env:ANTEPRIME) { 11 } else { 10 }
+  # Ciò che esce dallo schermo smette di essere preparato, quindi si ripassa.
+  foreach ($giro in 1..4) { foreach ($t in '{HOME}', '{PGDN}', '{PGDN}', '{PGDN}', '{END}') { if ((Pronte) -lt $attese) { Tasti $t; Start-Sleep 2 } } }
+  "Anteprime pronte: $(Pronte)"; Tasti '{HOME}'; Start-Sleep 1; if ((Pronte) -lt $attese) { throw 'mancano le anteprime dei video' }
 }
 Passo 'video-info' { Tasti '^k'; Tasti 'iphone'; Start-Sleep 3; (Trova $finestra 'Griglia delle foto').SetFocus(); Tasti '{HOME}'; Start-Sleep 2; $null = Trova $finestra 'Apple iPhone 15 Pro'; $null = Trova $finestra '11 ago 2026, 21:15'; $null = Trova $finestra '0:02' }
 Passo 'video-aperto' { Apri 'spiaggia'; $null = Trova $finestra 'Pausa (Spazio)'; $a = Posizione; Start-Sleep 1; Scatta 'video-in-corso'; $b = Posizione; "Posizione $a, poi $b"; if ($b -le $a) { throw 'il video non avanza' } }
-Passo 'video-fermo' { Tasti ' '; $null = Trova $finestra 'Riproduci (Spazio)'; $a = Posizione; Start-Sleep 2; if ((Posizione) -ne $a) { throw 'il video non si ferma' }; foreach ($n in 'Modifica (E)', 'Confronta (C)') { if (C_e $n) { throw "$n non vale per i video" } } }
+Passo 'video-fermo' { Tasti ' '; $null = Trova $finestra 'Riproduci (Spazio)'; $a = Posizione; Start-Sleep 2; if ((Posizione) -ne $a) { throw 'il video non si ferma' }; foreach ($n in 'Modifica (E)', 'Confronta (C)', 'Scrivi nel file') { if (C_e $n) { throw "$n non vale per i video" } } }
 Passo 'video-posizione' { (Cursore 'Posizione nel video').SetValue(2); Start-Sleep 1; "Posizione: $(Posizione)"; Scatta 'video-a-2'; (Cursore 'Posizione nel video').SetValue(6); Start-Sleep 1; if ([math]::Abs((Posizione) - 6) -gt 0.3) { throw "posizione $(Posizione)" } }
 Passo 'video-fine' { Tasti ' '; Aspetta 10 { C_e 'Riproduci (Spazio)' }; "Alla fine: $(Posizione)"; Tasti ' '; Start-Sleep 1; if ((Posizione) -gt 4) { throw 'non riparte da capo' } }
 Passo 'video-audio' { Tasti 'm'; $null = Trova $finestra "Rimetti l'audio (M)"; Tasti 'm'; $null = Trova $finestra "Togli l'audio (M)" }

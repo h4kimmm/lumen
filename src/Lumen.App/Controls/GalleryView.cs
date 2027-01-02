@@ -272,14 +272,11 @@ public sealed partial class GalleryView : UserControl
         _spareCells.Push(cell);
     }
 
-    private FrameworkElement Header(GalleryBlock block)
+    private static FrameworkElement Header(GalleryBlock block)
     {
         if (block.Kind == BlockKind.Month)
             return new TextBlock { Text = Texts.Month(block.Date), Style = Styled("MonthText") };
-        var line = new StackPanel { MaxWidth = block.Width, Orientation = Orientation.Horizontal, Spacing = 12 };
-        line.Children.Add(new TextBlock { Text = Texts.Day(block.Date), Style = Styled("DayText") });
-        line.Children.Add(new TextBlock { Text = Texts.Photos(_photos.Skip(block.First).Take(block.Count)), Style = Styled("QuietText"), VerticalAlignment = VerticalAlignment.Bottom });
-        return line;
+        return new TextBlock { Text = Texts.Day(block.Date), Style = Styled("DayText"), MaxWidth = block.Width, HorizontalAlignment = HorizontalAlignment.Left };
     }
 
     private static Style Styled(string key) => (Style)Application.Current.Resources[key];

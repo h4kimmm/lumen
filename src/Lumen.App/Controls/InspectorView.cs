@@ -101,7 +101,8 @@ public sealed partial class InspectorView : UserControl
         var write = new Button { Content = Texts.Get("WriteToFile"), IsEnabled = false };
         ToolTipService.SetToolTip(write, Texts.Get("WriteHint"));
         commands.Children.Add(edit);
-        commands.Children.Add(write);
+        // Nei video e nei file HEIC e RAW LUMEN non scrive.
+        if (FileWriter.CanWrite(photo.RelativePath)) commands.Children.Add(write);
         if (!photo.IsOutside) info.Children.Add(commands);
         var shot = new InfoSection(Texts.Get("Shot")) { Visibility = Visibility.Collapsed };
         _sections.Children.Add(shot);

@@ -25,7 +25,7 @@ Passo 'raw-esporta' {
   if (-not $giusta) { throw 'misure sbagliate' }; Tasti '{ESC}'
 }
 Passo 'raw-salvata' { Premi 'Salva'; Start-Sleep 4; Tasti '{ESC}'; Start-Sleep 2; $null = Trova $finestra 'Griglia delle foto' }
-Passo 'raw-scrivi' { (Trova $finestra 'Griglia delle foto').SetFocus(); Tasti '{HOME}'; Start-Sleep 2; Premi 'Scrivi nel file'; $null = Trova $finestra 'LUMEN non scrive nei video e nei file HEIC e RAW'; Tasti '{ESC}' }
+Passo 'raw-scrivi' { (Trova $finestra 'Griglia delle foto').SetFocus(); Tasti '{HOME}'; Start-Sleep 2; $null = Trova $finestra 'Modifica dati'; if (C_e 'Scrivi nel file') { throw 'in un RAW non si scrive' } }
 Passo 'raw-filtro' {
   Tasti '^k'; Tasti '^a'; Tasti '{DEL}'; Start-Sleep 2; Premi 'Filtra'; Tasti '{DOWN 2}'; Tasti '{RIGHT}'; Tasti '{DOWN 5}'; Scatta 'raw-menu'; Tasti '{ENTER}'; Start-Sleep 2
   if ((Conta) -notlike '4 foto*') { throw "RAW: $(Conta)" }
